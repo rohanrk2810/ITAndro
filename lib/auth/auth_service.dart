@@ -8,6 +8,13 @@ import 'models.dart';
 
 const _refreshKey = 'itilms.refreshToken';
 
+/// A sign-in that still needs the code emailed to [email].
+class LoginChallenge {
+  const LoginChallenge(this.challenge, this.email);
+  final String challenge;
+  final String email;
+}
+
 class AuthService extends ChangeNotifier {
   AuthService() {
     api = ApiClient(readAccessToken: () => _accessToken, refresh: refreshAccessToken);
@@ -79,12 +86,23 @@ class AuthService extends ChangeNotifier {
     }
   }
 
-  Future<void> login(String identifier, String password, {String? captchaToken}) async {
+  /// Signs in, or returns what is still owed: everyone but a student must also enter an emailed code.
+  Future<LoginChallenge?> login(String identifier, String password, {String? captchaToken}) async {
     final res = await api.dio.post('/api/auth/login', data: {
       'identifier': identifier,
       'password': password,
       if (captchaToken != null) 'captchaToken': captchaToken,
     });
+    final data = res.data as Map<String, dynamic>;
+    if (data['otpRequired'] == true) {
+      return LoginChallenge(data['otpChallenge'] as String, data['otpEmail'] as String? ?? 'your email');
+    }
+    await _apply(AuthResponse.fromJson(data));
+    return null;
+  }
+
+  Future<void> verifyLoginCode(String challenge, String code) async {
+    final res = await api.dio.post('/api/auth/verify-otp', data: {'challenge': challenge, 'code': code});
     await _apply(AuthResponse.fromJson(res.data as Map<String, dynamic>));
   }
 

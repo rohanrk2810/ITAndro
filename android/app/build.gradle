@@ -49,6 +49,13 @@ android {
         }
     }
 
+    // Compress the native libraries inside the APK: a much smaller file to share and download.
+    packagingOptions {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
     buildTypes {
         release {
             signingConfig = keystoreFile.exists() ? signingConfigs.release : signingConfigs.debug

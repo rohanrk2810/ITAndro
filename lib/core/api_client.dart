@@ -13,7 +13,7 @@ class ApiClient {
       },
       onError: (error, handler) async {
         final req = error.requestOptions;
-        final isAuth = req.path.contains('/api/auth/login') || req.path.contains('/api/auth/refresh');
+        final isAuth = req.path.contains('/api/auth/login') || req.path.contains('/api/auth/verify-otp') || req.path.contains('/api/auth/refresh');
         if (error.response?.statusCode == 401 && req.extra['retried'] != true && !isAuth) {
           final fresh = await refresh();
           if (fresh != null) {
@@ -53,7 +53,7 @@ String apiErrorMessage(Object error, [String fallback = 'Something went wrong. P
       if (data['message'] is String) return data['message'] as String;
     }
     if (error.type == DioExceptionType.connectionError || error.type == DioExceptionType.connectionTimeout) {
-      return 'Cannot reach the server. Check the connection.';
+      return 'Cannot reach the server. Check the connection.\n[${error.type.name}: ${error.error.runtimeType} ${error.error}]';
     }
   }
   return fallback;
