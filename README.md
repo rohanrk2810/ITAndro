@@ -1,6 +1,6 @@
-# SutraVidya mobile
+# SarasVidya mobile
 
-Flutter app (Android first) for the SutraVidya (IT-ILMS) learning system. It is a second client of the same backend: every call goes through the API gateway, and all authorization is enforced by the services, so the menu only hides what a role cannot use.
+Flutter app (Android first) for the SarasVidya (IT-ILMS) learning system. It is a second client of the same backend: every call goes through the API gateway, and all authorization is enforced by the services, so the menu only hides what a role cannot use.
 
 ## What it covers
 
@@ -19,11 +19,12 @@ The default `http://10.0.2.2:8080` reaches the PC from the Android emulator only
 ## Build
 
 ```bash
-flutter build apk --release --dart-define=API_BASE_URL=https://api.<SERVER_IP>.sslip.io
-                               # build/app/outputs/flutter-apk/app-release.apk
+flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64 --obfuscate --split-debug-info=<symbols-dir> --dart-define=API_BASE_URL=https://api.<SERVER_IP>.sslip.io
+                               # build/app/outputs/flutter-apk/app-arm64-v8a-release.apk (share this one)
 flutter build appbundle        # Play Store bundle
 ```
 
+- Always build with `--split-per-abi`, and raise the number after `+` in `pubspec.yaml` for every release. Split APKs get a version code of 2000+N (arm64), so a later universal APK counts as a downgrade and Android answers "App not installed".
 - Needs JDK 17 (point Flutter at it with `flutter config --jdk-dir`).
 - If Gradle downloads time out on an IPv6-only network, fetch the Gradle zip with `curl` into `$GRADLE_USER_HOME/wrapper/dists/...` and run the build with `JAVA_TOOL_OPTIONS=-Djava.net.preferIPv6Addresses=true` set for that shell only.
 - Plain `http` is allowed in debug builds only; a release build needs an `https` gateway.

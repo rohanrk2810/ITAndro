@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../auth/auth_service.dart';
 import '../core/api_client.dart';
 import '../widgets/captcha.dart';
+import 'login_code_screen.dart';
 import 'password_screens.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -18,6 +19,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _identifier = TextEditingController();
   final _password = TextEditingController();
   final _captcha = CaptchaController();
+  LoginChallenge? _owed;
   bool _busy = false;
   bool _hide = true;
   String? _error;
@@ -41,7 +43,11 @@ class _LoginScreenState extends State<LoginScreen> {
       _error = null;
     });
     try {
-      await context.read<AuthService>().login(_identifier.text.trim(), _password.text, captchaToken: _captcha.token);
+      final owed = await context.read<AuthService>().login(_identifier.text.trim(), _password.text, captchaToken: _captcha.token);
+      if (owed != null && mounted) {
+        _captcha.reset();
+        setState(() => _owed = owed);
+      }
     } catch (e) {
       // A token works once: whatever went wrong, ask for a fresh one.
       _captcha.reset();
@@ -54,6 +60,16 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    if (_owed != null) {
+      return LoginCodeScreen(
+        owed: _owed!,
+        onBack: () => setState(() {
+          _owed = null;
+          _error = null;
+          _password.clear();
+        }),
+      );
+    }
     return Scaffold(
       body: SafeArea(
         child: Center(
