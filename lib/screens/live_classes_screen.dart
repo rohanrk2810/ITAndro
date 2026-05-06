@@ -27,30 +27,31 @@ class LiveClassesScreen extends StatelessWidget {
   }
 }
 
+/// Joins a class: LiveKit rooms open in the app, an outside link (Meet, Zoom) opens in its own app.
+Future<void> joinLiveClass(BuildContext context, Map<String, dynamic> s) async {
+  final api = context.read<AuthService>().api.dio;
+  final navigator = Navigator.of(context);
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    final res = await api.post('/api/liveclass/class-sessions/${s['classSessionId']}/join');
+    final join = res.data as Map<String, dynamic>;
+    final external = join['externalUrl'] as String?;
+    if (external != null && external.isNotEmpty) {
+      // Google Meet, Zoom and the like have no room or token here: hand over to the browser or the app.
+      await launchUrl(Uri.parse(external), mode: LaunchMode.externalApplication);
+      return;
+    }
+    await navigator.push(MaterialPageRoute(builder: (_) => LiveRoomScreen(join: join)));
+  } catch (e) {
+    messenger.showSnackBar(SnackBar(content: Text(apiErrorMessage(e, 'Could not join the class.'))));
+  }
+}
+
 class _ClassList extends StatelessWidget {
   const _ClassList({required this.path, required this.past});
 
   final String path;
   final bool past;
-
-  Future<void> _join(BuildContext context, Map<String, dynamic> s) async {
-    final api = context.read<AuthService>().api.dio;
-    final navigator = Navigator.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      final res = await api.post('/api/liveclass/class-sessions/${s['classSessionId']}/join');
-      final join = res.data as Map<String, dynamic>;
-      final external = join['externalUrl'] as String?;
-      if (external != null && external.isNotEmpty) {
-        // Google Meet, Zoom and the like have no room or token here: hand over to the browser or the app.
-        await launchUrl(Uri.parse(external), mode: LaunchMode.externalApplication);
-        return;
-      }
-      await navigator.push(MaterialPageRoute(builder: (_) => LiveRoomScreen(join: join)));
-    } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(apiErrorMessage(e, 'Could not join the class.'))));
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -76,7 +77,7 @@ class _ClassList extends StatelessWidget {
                 isThreeLine: true,
                 trailing: past
                     ? null
-                    : FilledButton(onPressed: joinable ? () => _join(context, s) : null, child: const Text('Join')),
+                    : FilledButton(onPressed: joinable ? () => joinLiveClass(context, s) : null, child: const Text('Join')),
               ),
             );
           },
