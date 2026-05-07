@@ -198,6 +198,7 @@ class _CourseCard extends StatelessWidget {
   }
 }
 
+/// One course: summary and progress, a Continue button, then every module with its lessons.
 class CourseDetailScreen extends StatelessWidget {
   const CourseDetailScreen({super.key, required this.courseId, required this.title});
 
@@ -208,48 +209,100 @@ class CourseDetailScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final api = context.read<AuthService>().api.dio;
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: AppBar(title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis)),
       body: AsyncBody<Map<String, dynamic>>(
         load: () async => (await api.get('/api/courses/$courseId')).data as Map<String, dynamic>,
         builder: (context, d, reload) {
           final course = d['course'] as Map<String, dynamic>;
-          final modules = (d['modules'] as List?) ?? const [];
+          final modules = ((d['modules'] as List?) ?? const []).cast<Map<String, dynamic>>();
           final progress = d['progress'] as Map<String, dynamic>?;
-          return ListView(
-            padding: const EdgeInsets.all(12),
-            children: [
-              if (course['summary'] != null) Text(course['summary'] as String),
-              if (progress != null) ...[
-                const SizedBox(height: 12),
-                LinearProgressIndicator(value: ((progress['progressPercent'] as num?) ?? 0) / 100),
-                const SizedBox(height: 4),
-                Text('${progress['completedLessons']} of ${progress['totalLessons']} lessons done'),
-              ],
-              const SizedBox(height: 12),
-              for (final m in modules)
-                ExpansionTile(
-                  title: Text(m['title'] as String? ?? ''),
-                  children: [
-                    for (final l in (m['lessons'] as List? ?? const []))
-                      ListTile(
-                        dense: true,
-                        leading: Icon(l['completed'] == true ? Icons.check_circle : Icons.circle_outlined),
-                        title: Text(l['title'] as String? ?? ''),
-                        subtitle: Text(l['type'] as String? ?? ''),
-                        trailing: l['accessible'] == true ? const Icon(Icons.chevron_right, size: 18) : const Icon(Icons.lock_outline, size: 18),
-                        onTap: () async {
-                          await Navigator.of(context).push(
-                            MaterialPageRoute(builder: (_) => LessonScreen(lesson: l as Map<String, dynamic>, enrolled: d['enrolled'] == true)),
-                          );
-                          await reload();
-                        },
+          final all = flattenLessons(d);
+          // Continue = the first open lesson not yet done, else the first open lesson.
+          final open = all.where((e) => e.lesson['accessible'] == true).toList();
+          final next = open.where((e) => e.lesson['completed'] != true).firstOrNull ?? open.firstOrNull;
+
+          Future<void> openLesson(Map<String, dynamic> l) async {
+            if (l['accessible'] != true) {
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('This lesson is locked. Enrol in the course to open it.')));
+              return;
+            }
+            await Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => LessonScreen(courseTitle: course['title'] as String? ?? title, detail: d, lessonId: (l['id'] as num).toInt()),
+            ));
+            await reload();
+          }
+
+          final pct = ((progress?['progressPercent'] as num?) ?? 0).toDouble();
+          return RefreshIndicator(
+            onRefresh: reload,
+            child: ListView(
+              padding: const EdgeInsets.only(bottom: 24),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    if (course['summary'] != null)
+                      Text(course['summary'] as String, style: const TextStyle(fontSize: 14, height: 1.4, color: AppColors.onSurfaceVariant)),
+                    if (progress != null) ...[
+                      const SizedBox(height: 16),
+                      ClipRRect(borderRadius: BorderRadius.circular(2), child: LinearProgressIndicator(value: pct / 100, minHeight: 6)),
+                      const SizedBox(height: 6),
+                      Text('${progress['completedLessons']} of ${progress['totalLessons']} lessons done · ${pct.round()}%',
+                          style: const TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
+                    ],
+                    if (next != null) ...[
+                      const SizedBox(height: 16),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          onPressed: () => openLesson(next.lesson),
+                          icon: const Icon(Icons.play_arrow),
+                          label: Text(progress == null || pct == 0 ? 'Start learning' : 'Continue: ${next.lesson['title'] ?? ''}',
+                              maxLines: 1, overflow: TextOverflow.ellipsis),
+                        ),
                       ),
-                  ],
+                    ],
+                  ]),
                 ),
-            ],
+                if (modules.isEmpty)
+                  const Padding(padding: EdgeInsets.all(16), child: Text('This course has no lessons yet.')),
+                for (final (mi, m) in modules.indexed) ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('MODULE ${mi + 1}',
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, letterSpacing: 0.5, color: AppColors.primary)),
+                      Text(m['title'] as String? ?? '', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
+                    ]),
+                  ),
+                  for (final l in ((m['lessons'] as List?) ?? const []).cast<Map<String, dynamic>>())
+                    ListTile(
+                      minVerticalPadding: 10,
+                      leading: Icon(
+                        l['accessible'] != true
+                            ? Icons.lock_outline
+                            : l['completed'] == true
+                                ? Icons.check_circle
+                                : _lessonIcon(l['type'] as String?),
+                        color: l['completed'] == true ? const Color(0xFF2E7D32) : AppColors.onSurfaceVariant,
+                      ),
+                      title: Text(l['title'] as String? ?? ''),
+                      subtitle: l['durationMinutes'] == null ? null : Text('${l['durationMinutes']} min'),
+                      onTap: () => openLesson(l),
+                    ),
+                ],
+              ],
+            ),
           );
         },
       ),
     );
   }
+
+  static IconData _lessonIcon(String? type) => switch (type) {
+        'VIDEO' => Icons.play_circle_outline,
+        'PDF' => Icons.picture_as_pdf_outlined,
+        'LINK' => Icons.link,
+        _ => Icons.article_outlined,
+      };
 }
