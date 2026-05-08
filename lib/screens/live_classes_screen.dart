@@ -4,26 +4,44 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../auth/auth_service.dart';
 import '../core/api_client.dart';
+import '../core/format.dart';
+import '../core/theme.dart';
 import '../widgets/async_list.dart';
+import 'lesson_screen.dart';
 import 'live_room_screen.dart';
 
-class LiveClassesScreen extends StatelessWidget {
+/// Live classes: Upcoming (a class running now on top, then by day) and Past (with the recording, once there is one).
+class LiveClassesScreen extends StatefulWidget {
   const LiveClassesScreen({super.key});
 
   @override
+  State<LiveClassesScreen> createState() => _LiveClassesScreenState();
+}
+
+class _LiveClassesScreenState extends State<LiveClassesScreen> {
+  bool _past = false;
+
+  @override
   Widget build(BuildContext context) {
-    return const DefaultTabController(
-      length: 2,
-      child: Column(children: [
-        TabBar(tabs: [Tab(text: 'Upcoming'), Tab(text: 'Past')]),
-        Expanded(
-          child: TabBarView(children: [
-            _ClassList(path: '/api/liveclass/upcoming', past: false),
-            _ClassList(path: '/api/liveclass/past', past: true),
-          ]),
+    return Column(children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+        child: SizedBox(
+          width: double.infinity,
+          child: SegmentedButton<bool>(
+            segments: const [
+              ButtonSegment(value: false, label: Text('Upcoming')),
+              ButtonSegment(value: true, label: Text('Past and recordings')),
+            ],
+            selected: {_past},
+            onSelectionChanged: (v) => setState(() => _past = v.first),
+          ),
         ),
-      ]),
-    );
+      ),
+      Expanded(
+        child: IndexedStack(index: _past ? 1 : 0, children: const [_Upcoming(), _Past()]),
+      ),
+    ]);
   }
 }
 
@@ -47,42 +65,204 @@ Future<void> joinLiveClass(BuildContext context, Map<String, dynamic> s) async {
   }
 }
 
-class _ClassList extends StatelessWidget {
-  const _ClassList({required this.path, required this.past});
-
-  final String path;
-  final bool past;
+class _Upcoming extends StatelessWidget {
+  const _Upcoming();
 
   @override
   Widget build(BuildContext context) {
     final api = context.read<AuthService>().api.dio;
-    return AsyncBody<List<dynamic>>(
-      load: () async => (await api.get(path)).data as List,
+    return AsyncBody<List<Map<String, dynamic>>>(
+      load: () async => ((await api.get('/api/liveclass/upcoming')).data as List).cast<Map<String, dynamic>>(),
       isEmpty: (items) => items.isEmpty,
-      emptyText: past ? 'No past classes.' : 'No upcoming live classes.',
+      emptyText: 'No upcoming live classes.',
+      builder: (context, items, reload) {
+        final live = items.where((s) => s['status'] == 'LIVE').toList();
+        final later = items.where((s) => s['status'] != 'LIVE').toList();
+        final days = <String, List<Map<String, dynamic>>>{};
+        for (final s in later) {
+          days.putIfAbsent(dayLabel(s['sessionDate'] as String?), () => []).add(s);
+        }
+        return RefreshIndicator(
+          onRefresh: reload,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            children: [
+              for (final s in live) ...[_LiveCard(session: s), const SizedBox(height: 12)],
+              for (final MapEntry(key: day, value: list) in days.entries) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(0, 8, 0, 8),
+                  child: Text(day, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: AppColors.onSurfaceVariant)),
+                ),
+                for (final s in list) ...[_ClassRow(session: s), const SizedBox(height: 8)],
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+String _classTitle(Map<String, dynamic> s) => s['topic'] as String? ?? s['courseTitle'] as String? ?? 'Live class';
+
+String _classMeta(Map<String, dynamic> s) => [s['courseTitle'], s['batchCode']].where((e) => e != null && '$e'.isNotEmpty).join(' · ');
+
+/// A class running now: red border, how long it has run, and a big Join button.
+class _LiveCard extends StatelessWidget {
+  const _LiveCard({required this.session});
+
+  final Map<String, dynamic> session;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = session;
+    final started = DateTime.tryParse(s['startedAt'] as String? ?? '');
+    final minutes = started == null ? null : DateTime.now().difference(started.toLocal()).inMinutes;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.error, width: 2),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+            decoration: BoxDecoration(color: AppColors.error, borderRadius: BorderRadius.circular(12)),
+            child: const Text('● LIVE', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+          ),
+          const SizedBox(width: 8),
+          if (minutes != null)
+            Text(minutes < 1 ? 'Just started' : 'Started $minutes min ago',
+                style: const TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
+        ]),
+        const SizedBox(height: 8),
+        Text(_classTitle(s), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w500)),
+        const SizedBox(height: 2),
+        Text(_classMeta(s), style: const TextStyle(fontSize: 14, color: AppColors.onSurfaceVariant)),
+        const SizedBox(height: 12),
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+            onPressed: s['joinable'] == true ? () => joinLiveClass(context, s) : null,
+            icon: const Icon(Icons.videocam_outlined),
+            label: const Text('Join now'),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+/// A class later on: start time on the left, topic and course, and Join once the room opens.
+class _ClassRow extends StatelessWidget {
+  const _ClassRow({required this.session});
+
+  final Map<String, dynamic> session;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = session;
+    final clock = clock12(s['startTime'] as String?).split(' ');
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+        child: Row(children: [
+          SizedBox(
+            width: 52,
+            child: Column(children: [
+              Text(clock.first, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
+              if (clock.length > 1) Text(clock[1], style: const TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
+            ]),
+          ),
+          Container(width: 1, height: 40, margin: const EdgeInsets.symmetric(horizontal: 12), color: AppColors.outlineVariant),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(_classTitle(s), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
+              const SizedBox(height: 2),
+              Text(_classMeta(s), style: const TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
+            ]),
+          ),
+          if (s['joinable'] == true)
+            FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 40), padding: const EdgeInsets.symmetric(horizontal: 16)),
+              onPressed: () => joinLiveClass(context, s),
+              child: const Text('Join'),
+            ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _Past extends StatelessWidget {
+  const _Past();
+
+  @override
+  Widget build(BuildContext context) {
+    final api = context.read<AuthService>().api.dio;
+    return AsyncBody<List<Map<String, dynamic>>>(
+      load: () async => ((await api.get('/api/liveclass/past')).data as List).cast<Map<String, dynamic>>(),
+      isEmpty: (items) => items.isEmpty,
+      emptyText: 'No past classes.',
       builder: (context, items, reload) => RefreshIndicator(
         onRefresh: reload,
         child: ListView.separated(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
           itemCount: items.length,
           separatorBuilder: (_, __) => const SizedBox(height: 8),
           itemBuilder: (context, i) {
-            final s = items[i] as Map<String, dynamic>;
-            final joinable = s['joinable'] == true;
+            final s = items[i];
+            final hasRecording = ((s['recordingBytes'] as num?) ?? 0) > 0;
             return Card(
+              margin: EdgeInsets.zero,
+              clipBehavior: Clip.antiAlias,
               child: ListTile(
-                leading: Icon(s['status'] == 'LIVE' ? Icons.sensors : Icons.videocam_outlined, color: s['status'] == 'LIVE' ? Colors.red : null),
-                title: Text(s['topic'] as String? ?? s['courseTitle'] as String? ?? 'Live class'),
-                subtitle: Text('${s['batchCode']} · ${s['sessionDate']} ${s['startTime']}-${s['endTime']}\n${s['status']}'),
+                contentPadding: const EdgeInsets.fromLTRB(16, 6, 12, 6),
+                title: Text(_classTitle(s), style: const TextStyle(fontWeight: FontWeight.w500)),
+                subtitle: Text('${dayLabel(s['sessionDate'] as String?)}, ${clock12(s['startTime'] as String?)}\n${_classMeta(s)}'),
                 isThreeLine: true,
-                trailing: past
-                    ? null
-                    : FilledButton(onPressed: joinable ? () => joinLiveClass(context, s) : null, child: const Text('Join')),
+                trailing: hasRecording
+                    ? const Icon(Icons.play_circle_outline, color: AppColors.primary, size: 32)
+                    : const Text('No recording', style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
+                onTap: hasRecording
+                    ? () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => RecordingScreen(session: s)))
+                    : null,
               ),
             );
           },
         ),
       ),
+    );
+  }
+}
+
+/// A class's recording in the app's player. The server sends the whole file, so the first play waits for it to load.
+class RecordingScreen extends StatelessWidget {
+  const RecordingScreen({super.key, required this.session});
+
+  final Map<String, dynamic> session;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = session;
+    return Scaffold(
+      appBar: AppBar(title: Text(_classTitle(s), maxLines: 1, overflow: TextOverflow.ellipsis)),
+      body: ListView(children: [
+        NetworkVideoBox(url: '/api/liveclass/sessions/${s['id']}/recording'),
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(_classTitle(s), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w500)),
+            const SizedBox(height: 4),
+            Text('${dayLabel(s['sessionDate'] as String?)}, ${clock12(s['startTime'] as String?)} · ${_classMeta(s)}',
+                style: const TextStyle(fontSize: 14, color: AppColors.onSurfaceVariant)),
+          ]),
+        ),
+      ]),
     );
   }
 }
