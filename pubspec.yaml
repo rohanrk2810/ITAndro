@@ -40,6 +40,7 @@ dependencies:
   provider: ^6.1.5+1
   url_launcher: ^6.3.1
   livekit_client: ^2.3.6
+  flutter_webrtc: 0.12.5+hotfix.2 # pinned in dependency_overrides too; used directly for the video fit type
   open_filex: ^5.0.0
   path_provider: ^2.1.5
   webview_flutter: ^4.10.0
