@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../auth/auth_service.dart';
+import '../core/format.dart';
 import '../core/theme.dart';
 import '../widgets/async_list.dart';
 import 'announcements_screen.dart';
@@ -237,22 +238,7 @@ class _NextClassCard extends StatelessWidget {
     );
   }
 
-  /// "TODAY 6:00 PM", "TOMORROW 10:30 AM" or "12 DEC 6:00 PM" from the API's ISO date and HH:mm[:ss] time.
-  static String _when(String? date, String? time) {
-    final d = date == null ? null : DateTime.tryParse(date);
-    var day = date ?? '';
-    if (d != null) {
-      final today = DateUtils.dateOnly(DateTime.now());
-      final diff = DateUtils.dateOnly(d).difference(today).inDays;
-      const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
-      day = diff == 0 ? 'TODAY' : diff == 1 ? 'TOMORROW' : '${d.day} ${months[d.month - 1]}';
-    }
-    final parts = (time ?? '').split(':');
-    if (parts.length < 2) return day;
-    final h = int.tryParse(parts[0]) ?? 0;
-    final clock = '${h % 12 == 0 ? 12 : h % 12}:${parts[1]} ${h < 12 ? 'AM' : 'PM'}';
-    return '$day $clock';
-  }
+  static String _when(String? date, String? time) => '${dayLabel(date)} ${clock12(time)}'.trim().toUpperCase();
 }
 
 class _ContinueCard extends StatelessWidget {
@@ -354,22 +340,6 @@ class _NewsRow extends StatelessWidget {
       ]),
     );
   }
-}
-
-/// ₹ with Indian digit grouping and no paise: 4500 → ₹4,500, 125000 → ₹1,25,000.
-String formatRupees(num amount) {
-  final digits = amount.round().abs().toString();
-  var out = digits;
-  if (digits.length > 3) {
-    final head = digits.substring(0, digits.length - 3);
-    final tail = digits.substring(digits.length - 3);
-    final groups = <String>[];
-    for (var i = head.length; i > 0; i -= 2) {
-      groups.insert(0, head.substring(i - 2 < 0 ? 0 : i - 2, i));
-    }
-    out = '${groups.join(',')},$tail';
-  }
-  return '${amount < 0 ? '-' : ''}₹$out';
 }
 
 class _StaffDashboard extends StatelessWidget {

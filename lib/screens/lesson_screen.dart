@@ -254,7 +254,7 @@ class _LessonRow extends StatelessWidget {
   }
 }
 
-typedef _ProgressSaver = Future<void> Function({int? watchedSeconds, int? playedSeconds, int? durationSeconds, bool? completed});
+typedef VideoProgressSaver = Future<void> Function({int? watchedSeconds, int? playedSeconds, int? durationSeconds, bool? completed});
 
 /// The box at the top: the video, a button for a PDF or link, a lock, or nothing for a reading lesson.
 class _LessonMedia extends StatelessWidget {
@@ -262,7 +262,7 @@ class _LessonMedia extends StatelessWidget {
 
   final Map<String, dynamic> lesson;
   final bool cameraWatched;
-  final _ProgressSaver onProgress;
+  final VideoProgressSaver onProgress;
 
   Future<void> _openUrl(BuildContext context, String url) async {
     final messenger = ScaffoldMessenger.of(context);
@@ -297,7 +297,7 @@ class _LessonMedia extends StatelessWidget {
         final host = Uri.parse(url).host.contains('vimeo') ? 'Vimeo' : Uri.parse(url).host.contains('drive') ? 'Google Drive' : 'YouTube';
         return _MediaBox(icon: Icons.play_circle_outline, text: 'This video plays in $host.', action: 'Play video', onAction: () => _openUrl(context, url));
       }
-      return _VideoBox(url: url, lesson: lesson, onProgress: onProgress);
+      return NetworkVideoBox(url: url, completed: lesson['completed'] == true, onProgress: onProgress);
     }
     if (type == 'PDF' && lesson['contentFileRef'] != null) {
       return _MediaBox(icon: Icons.picture_as_pdf_outlined, text: 'A PDF document', action: 'Open PDF', onAction: () => _openPdf(context));
@@ -342,20 +342,22 @@ class _MediaBox extends StatelessWidget {
   }
 }
 
-/// A video file in our own player. Counts seconds really played (not skipped) and saves them every 15 seconds,
-/// and completes the lesson once 90% has been played or the video ends, as the website does.
-class _VideoBox extends StatefulWidget {
-  const _VideoBox({required this.url, required this.lesson, required this.onProgress});
+/// A video file in our own player, 16:9, tap to play or pause, with a seek bar. A file on our own server is fetched
+/// with the sign-in. With [onProgress] it counts seconds really played (not skipped), saves them every 15 seconds and
+/// reports completion once 90% has been played or the video ends, as the website does.
+class NetworkVideoBox extends StatefulWidget {
+  const NetworkVideoBox({super.key, required this.url, this.completed = false, this.onProgress});
 
+  /// Absolute, or a path on the API server such as /api/liveclass/sessions/5/recording.
   final String url;
-  final Map<String, dynamic> lesson;
-  final _ProgressSaver onProgress;
+  final bool completed;
+  final VideoProgressSaver? onProgress;
 
   @override
-  State<_VideoBox> createState() => _VideoBoxState();
+  State<NetworkVideoBox> createState() => _NetworkVideoBoxState();
 }
 
-class _VideoBoxState extends State<_VideoBox> {
+class _NetworkVideoBoxState extends State<NetworkVideoBox> {
   static const _completeAt = 0.9;
 
   late final VideoPlayerController _video;
@@ -379,8 +381,8 @@ class _VideoBoxState extends State<_VideoBox> {
         if (mounted) setState(() => _error = 'Could not load the video.');
       });
     _video.addListener(_onVideo);
-    _completed = widget.lesson['completed'] == true;
-    _tick = Timer.periodic(const Duration(seconds: 1), (_) => _onSecond());
+    _completed = widget.completed;
+    if (widget.onProgress != null) _tick = Timer.periodic(const Duration(seconds: 1), (_) => _onSecond());
   }
 
   void _onVideo() {
@@ -404,11 +406,12 @@ class _VideoBoxState extends State<_VideoBox> {
   }
 
   void _report({bool finished = false}) {
-    if (finished && _completed) return;
+    final save = widget.onProgress;
+    if (save == null || (finished && _completed)) return;
     _sinceSave = 0;
     if (finished) _completed = true;
     // Progress is saved again on the next beat; one failed save is not worth a message.
-    widget.onProgress(
+    save(
       watchedSeconds: _video.value.position.inSeconds,
       playedSeconds: _played,
       durationSeconds: _video.value.duration.inSeconds,
