@@ -1,58 +1,202 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../auth/auth_service.dart';
+import '../core/env.dart';
+import '../core/theme.dart';
 import '../widgets/async_list.dart';
+import 'certificates_screen.dart';
+import 'files_screen.dart';
+import 'finance_screen.dart';
+import 'id_cards_screen.dart';
+import 'notifications_screen.dart';
 import 'password_screens.dart';
+import 'placements_screen.dart';
+import 'progress_screen.dart';
 
-/// Account for everyone; a student also sees the profile the institute keeps on file (read only here).
+/// Profile tab: who you are, then everything about you that is not a daily tab (attendance, fees, certificates and
+/// so on), then account settings. Staff see their roles and the website link for work the app does not do.
 class AccountScreen extends StatelessWidget {
   const AccountScreen({super.key});
+
+  void _push(BuildContext context, String title, Widget body) {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: Text(title)), body: body)));
+  }
+
+  Future<void> _signOut(BuildContext context, AuthService auth) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Sign out?'),
+        content: const Text('You will need your password to sign in again.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Sign out')),
+        ],
+      ),
+    );
+    if (ok == true) await auth.logout();
+  }
 
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthService>();
     final user = auth.user!;
-    final isStudent = user.role == 'STUDENT';
+    final student = user.role == 'STUDENT';
+
     return ListView(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(user.fullName, style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 4),
-              Text(user.email),
-              const SizedBox(height: 8),
-              Wrap(spacing: 6, children: [
-                for (final r in user.roles) Chip(label: Text(r), visualDensity: VisualDensity.compact),
-              ]),
-            ]),
+        _Header(name: user.fullName, email: user.email, roles: user.roles, studentApi: student ? auth : null),
+        const SizedBox(height: 12),
+        if (student)
+          _Group(rows: [
+            _Row(Icons.event_available_outlined, 'Attendance and progress', () => _push(context, 'My progress', const ProgressScreen())),
+            _Row(Icons.payments_outlined, 'Fees and receipts', () => _push(context, 'Fees', const FinanceScreen())),
+            _Row(Icons.workspace_premium_outlined, 'Certificates', () => _push(context, 'Certificates', const CertificatesScreen())),
+            _Row(Icons.badge_outlined, 'ID card', () => _push(context, 'ID card', const IdCardsScreen())),
+            _Row(Icons.work_outline, 'Jobs and placements', () => _push(context, 'Placements', const PlacementsScreen())),
+            _Row(Icons.folder_outlined, 'My files', () => _push(context, 'Files', const FilesScreen())),
+            _Row(Icons.person_outline, 'My details', () => _push(context, 'My details', _StudentDetails(api: auth.api.dio))),
+          ])
+        else
+          _Group(rows: [
+            _Row(Icons.badge_outlined, 'ID card', () => _push(context, 'ID card', const IdCardsScreen())),
+            _Row(Icons.folder_outlined, 'My files', () => _push(context, 'Files', const FilesScreen())),
+          ]),
+        const SizedBox(height: 12),
+        _Group(rows: [
+          _Row(Icons.notifications_outlined, 'Notifications',
+              () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsScreen()))),
+          _Row(Icons.lock_outline, 'Change password',
+              () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChangePasswordScreen()))),
+          _Row(Icons.language, 'Open the website', () => launchUrl(Uri.parse(appOrigin), mode: LaunchMode.externalApplication)),
+          _Row(Icons.logout, 'Sign out', () => _signOut(context, auth), danger: true),
+        ]),
+        if (!student)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(4, 12, 4, 0),
+            child: Text('Admissions, fees, HR and reports are on the website.',
+                style: TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
           ),
-        ),
-        if (isStudent) _StudentDetails(api: auth.api.dio),
-        const SizedBox(height: 8),
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.lock_outline),
-            title: const Text('Change password'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChangePasswordScreen())),
-          ),
-        ),
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.logout),
-            title: const Text('Sign out'),
-            onTap: auth.logout,
-          ),
-        ),
       ],
     );
   }
 }
 
+class _Header extends StatelessWidget {
+  const _Header({required this.name, required this.email, required this.roles, this.studentApi});
+
+  final String name;
+  final String email;
+  final List<String> roles;
+
+  /// Set for a student: the header then also shows the student ID from the profile on file.
+  final AuthService? studentApi;
+
+  String get _initials {
+    final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    if (parts.isEmpty) return '?';
+    return (parts.first[0] + (parts.length > 1 ? parts.last[0] : '')).toUpperCase();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: AppColors.surfaceContainer, borderRadius: BorderRadius.circular(16)),
+      child: Row(children: [
+        CircleAvatar(
+          radius: 32,
+          backgroundColor: AppColors.primary,
+          foregroundColor: Colors.white,
+          child: Text(_initials, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w500)),
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w500)),
+            const SizedBox(height: 2),
+            Text(email, style: const TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
+            const SizedBox(height: 2),
+            if (studentApi != null)
+              _StudentCode(auth: studentApi!)
+            else
+              Text(roles.map(_roleName).join(', '), style: const TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  static String _roleName(String r) => r.isEmpty ? r : r[0] + r.substring(1).toLowerCase();
+}
+
+/// "Student ID STU-…", loaded quietly: nothing shows if the profile cannot be read.
+class _StudentCode extends StatefulWidget {
+  const _StudentCode({required this.auth});
+
+  final AuthService auth;
+
+  @override
+  State<_StudentCode> createState() => _StudentCodeState();
+}
+
+class _StudentCodeState extends State<_StudentCode> {
+  String? _code;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.auth.api.dio.get('/api/students/me').then((r) {
+      final code = (r.data as Map)['studentCode'] as String?;
+      if (mounted && code != null) setState(() => _code = code);
+    }, onError: (_) {});
+  }
+
+  @override
+  Widget build(BuildContext context) => _code == null
+      ? const SizedBox.shrink()
+      : Text('Student ID $_code', style: const TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant));
+}
+
+class _Row {
+  const _Row(this.icon, this.label, this.onTap, {this.danger = false});
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool danger;
+}
+
+/// A white card of rows separated by thin lines, as in the design.
+class _Group extends StatelessWidget {
+  const _Group({required this.rows});
+
+  final List<_Row> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: Column(children: [
+        for (final (i, r) in rows.indexed) ...[
+          if (i > 0) const Divider(height: 1, indent: 56),
+          ListTile(
+            leading: Icon(r.icon, color: r.danger ? AppColors.error : AppColors.onSurface),
+            title: Text(r.label, style: TextStyle(color: r.danger ? AppColors.error : null)),
+            trailing: r.danger ? null : const Icon(Icons.chevron_right, color: AppColors.outline),
+            onTap: r.onTap,
+          ),
+        ],
+      ]),
+    );
+  }
+}
+
+/// The profile the institute keeps on file. Read only here; the office changes it.
 class _StudentDetails extends StatelessWidget {
   const _StudentDetails({required this.api});
 
@@ -79,20 +223,28 @@ class _StudentDetails extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 640,
-      child: AsyncBody<Map<String, dynamic>>(
-        load: () async => (await api.get('/api/students/me')).data as Map<String, dynamic>,
-        builder: (context, s, _) => Card(
-          child: ListView(
-            physics: const NeverScrollableScrollPhysics(),
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            children: [
+    return AsyncBody<Map<String, dynamic>>(
+      load: () async => (await api.get('/api/students/me')).data as Map<String, dynamic>,
+      builder: (context, s, _) => ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Card(
+            margin: EdgeInsets.zero,
+            child: Column(children: [
               for (final (key, label) in _fields)
-                if (s[key] != null && '${s[key]}'.isNotEmpty) ListTile(dense: true, title: Text(label), trailing: Text('${s[key]}')),
-            ],
+                if (s[key] != null && '${s[key]}'.isNotEmpty)
+                  ListTile(
+                    title: Text(label, style: const TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
+                    subtitle: Text('${s[key]}', style: const TextStyle(fontSize: 16, color: AppColors.onSurface)),
+                  ),
+            ]),
           ),
-        ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(4, 12, 4, 0),
+            child: Text('To change these details, contact the institute office.',
+                style: TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
+          ),
+        ],
       ),
     );
   }
