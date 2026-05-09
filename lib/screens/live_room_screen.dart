@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_webrtc/flutter_webrtc.dart' as rtc;
 import 'package:livekit_client/livekit_client.dart';
 
 /// In the class: everyone's video, plus mic and camera switches the server allowed for this person.
@@ -17,6 +18,8 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
   late final EventsListener<RoomEvent> _events = _room.createListener();
   String? _error;
   bool _connecting = true;
+  bool _leaving = false;
+  String? _ended;
 
   bool get _canMic => widget.join['canMic'] == true;
   bool get _canCamera => widget.join['canCamera'] == true;
@@ -24,9 +27,16 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
   @override
   void initState() {
     super.initState();
-    _events.listen((_) {
-      if (mounted) setState(() {});
-    });
+    _events
+      ..listen((_) {
+        if (mounted) setState(() {});
+      })
+      ..on<RoomDisconnectedEvent>((e) {
+        // Leaving by the button pops the screen; anything else means the class ended or the line dropped.
+        if (mounted && !_leaving) {
+          setState(() => _ended = e.reason == DisconnectReason.roomDeleted ? 'The class has ended.' : 'You were disconnected from the class.');
+        }
+      });
     _connect();
   }
 
@@ -61,6 +71,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
 
   Future<void> _leave() async {
     final navigator = Navigator.of(context);
+    _leaving = true;
     await _room.disconnect();
     navigator.pop();
   }
@@ -85,6 +96,15 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
     return camera;
   }
 
+  /// Who fills the big area: whoever shares their screen, else someone talking with video, else anyone with video.
+  Participant? _stageOf(List<Participant> people) {
+    for (final p in people) {
+      if (p.videoTrackPublications.any((t) => t.isScreenShare && !t.muted && t.track != null)) return p;
+    }
+    final withVideo = people.where((p) => _videoOf(p) != null && p is RemoteParticipant).toList();
+    return withVideo.where((p) => p.isSpeaking).firstOrNull ?? withVideo.firstOrNull ?? people.whereType<RemoteParticipant>().firstOrNull;
+  }
+
   @override
   Widget build(BuildContext context) {
     final local = _room.localParticipant;
@@ -92,55 +112,134 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
       ..._room.remoteParticipants.values,
       if (local != null) local,
     ];
+    final stage = _stageOf(people);
+    final others = people.where((p) => !identical(p, stage)).toList();
     final title = widget.join['topic'] as String? ?? widget.join['courseTitle'] as String? ?? 'Live class';
 
-    return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: _connecting
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-              ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(_error!, textAlign: TextAlign.center)))
-              : GridView.count(
-                  crossAxisCount: people.length <= 1 ? 1 : 2,
-                  padding: const EdgeInsets.all(8),
-                  mainAxisSpacing: 8,
-                  crossAxisSpacing: 8,
-                  childAspectRatio: people.length <= 1 ? 16 / 10 : 4 / 3,
-                  children: [for (final p in people) _Tile(participant: p, video: _videoOf(p), isMe: identical(p, local))],
-                ),
-      bottomNavigationBar: SafeArea(
+    Widget body;
+    if (_connecting) {
+      body = const Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        CircularProgressIndicator(color: Colors.white),
+        SizedBox(height: 16),
+        Text('Joining the class...', style: TextStyle(color: Colors.white70)),
+      ]));
+    } else if (_error != null || _ended != null) {
+      body = Center(
         child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-            IconButton.filledTonal(
-              onPressed: _canMic && !_connecting ? _toggleMic : null,
-              icon: Icon(local?.isMicrophoneEnabled() == true ? Icons.mic : Icons.mic_off),
-              tooltip: _canMic ? 'Microphone' : 'Microphone is off for students',
-            ),
-            IconButton.filledTonal(
-              onPressed: _canCamera && !_connecting ? _toggleCamera : null,
-              icon: Icon(local?.isCameraEnabled() == true ? Icons.videocam : Icons.videocam_off),
-              tooltip: _canCamera ? 'Camera' : 'Camera is off for students',
-            ),
-            IconButton.filled(
-              style: IconButton.styleFrom(backgroundColor: Colors.red),
-              onPressed: _leave,
-              icon: const Icon(Icons.call_end),
-              tooltip: 'Leave',
-            ),
+          padding: const EdgeInsets.all(24),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Icon(_ended != null ? Icons.event_available : Icons.wifi_off, size: 48, color: Colors.white70),
+            const SizedBox(height: 12),
+            Text(_ended ?? _error!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 16)),
+            const SizedBox(height: 16),
+            FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Back to classes')),
           ]),
         ),
+      );
+    } else {
+      body = Column(children: [
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: stage == null
+                ? const Center(child: Text('Waiting for the trainer...', style: TextStyle(color: Colors.white70)))
+                : _Tile(participant: stage, video: _videoOf(stage), isMe: identical(stage, local), fit: rtc.RTCVideoViewObjectFit.RTCVideoViewObjectFitContain),
+          ),
+        ),
+        if (others.isNotEmpty)
+          SizedBox(
+            height: 104,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+              itemCount: others.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              itemBuilder: (_, i) => SizedBox(
+                width: 128,
+                child: _Tile(participant: others[i], video: _videoOf(others[i]), isMe: identical(others[i], local)),
+              ),
+            ),
+          ),
+      ]);
+    }
+
+    return Scaffold(
+      backgroundColor: const Color(0xFF121212),
+      appBar: AppBar(
+        backgroundColor: const Color(0xFF121212),
+        foregroundColor: Colors.white,
+        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16)),
+          if (!_connecting && _error == null && _ended == null)
+            Text('${people.length} in class', style: const TextStyle(fontSize: 12, color: Colors.white70)),
+        ]),
       ),
+      body: body,
+      bottomNavigationBar: _error != null || _ended != null
+          ? null
+          : SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+                  _ControlButton(
+                    icon: local?.isMicrophoneEnabled() == true ? Icons.mic : Icons.mic_off,
+                    label: _canMic ? 'Mic' : 'Mic off',
+                    on: local?.isMicrophoneEnabled() == true,
+                    onPressed: _canMic && !_connecting ? _toggleMic : null,
+                  ),
+                  _ControlButton(
+                    icon: local?.isCameraEnabled() == true ? Icons.videocam : Icons.videocam_off,
+                    label: _canCamera ? 'Camera' : 'Camera off',
+                    on: local?.isCameraEnabled() == true,
+                    onPressed: _canCamera && !_connecting ? _toggleCamera : null,
+                  ),
+                  _ControlButton(icon: Icons.call_end, label: 'Leave', danger: true, onPressed: _leave),
+                ]),
+              ),
+            ),
     );
   }
 }
 
+class _ControlButton extends StatelessWidget {
+  const _ControlButton({required this.icon, required this.label, this.onPressed, this.on = false, this.danger = false});
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onPressed;
+  final bool on;
+  final bool danger;
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = danger ? const Color(0xFFBA1A1A) : on ? Colors.white : const Color(0xFF3A3A3A);
+    final fg = danger ? Colors.white : on ? const Color(0xFF231917) : Colors.white;
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      IconButton.filled(
+        style: IconButton.styleFrom(
+          backgroundColor: bg,
+          foregroundColor: fg,
+          disabledBackgroundColor: const Color(0xFF2A2A2A),
+          disabledForegroundColor: Colors.white38,
+          minimumSize: const Size(56, 56),
+        ),
+        onPressed: onPressed,
+        icon: Icon(icon),
+        tooltip: label,
+      ),
+      const SizedBox(height: 4),
+      Text(label, style: TextStyle(fontSize: 12, color: onPressed == null ? Colors.white38 : Colors.white70)),
+    ]);
+  }
+}
+
 class _Tile extends StatelessWidget {
-  const _Tile({required this.participant, required this.video, required this.isMe});
+  const _Tile({required this.participant, required this.video, required this.isMe, this.fit = rtc.RTCVideoViewObjectFit.RTCVideoViewObjectFitCover});
 
   final Participant participant;
   final VideoTrack? video;
   final bool isMe;
+  final rtc.RTCVideoViewObjectFit fit;
 
   @override
   Widget build(BuildContext context) {
@@ -155,7 +254,7 @@ class _Tile extends StatelessWidget {
         ),
         child: Stack(fit: StackFit.expand, children: [
           if (video != null)
-            VideoTrackRenderer(video!)
+            VideoTrackRenderer(video!, fit: fit)
           else
             const Center(child: Icon(Icons.person, size: 48, color: Colors.white54)),
           Positioned(
