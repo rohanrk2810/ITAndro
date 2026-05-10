@@ -6,6 +6,7 @@ import '../auth/auth_service.dart';
 import '../core/env.dart';
 import '../core/theme.dart';
 import '../widgets/async_list.dart';
+import '../widgets/neu.dart';
 import 'certificates_screen.dart';
 import 'files_screen.dart';
 import 'finance_screen.dart';
@@ -46,10 +47,10 @@ class AccountScreen extends StatelessWidget {
     final student = user.role == 'STUDENT';
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
       children: [
         _Header(name: user.fullName, email: user.email, roles: user.roles, studentApi: student ? auth : null),
-        const SizedBox(height: 12),
+        const SizedBox(height: 24),
         if (student)
           _Group(rows: [
             _Row(Icons.event_available_outlined, 'Attendance and progress', () => _push(context, 'My progress', const ProgressScreen())),
@@ -65,7 +66,7 @@ class AccountScreen extends StatelessWidget {
             _Row(Icons.badge_outlined, 'ID card', () => _push(context, 'ID card', const IdCardsScreen())),
             _Row(Icons.folder_outlined, 'My files', () => _push(context, 'Files', const FilesScreen())),
           ]),
-        const SizedBox(height: 12),
+        const SizedBox(height: 24),
         _Group(rows: [
           _Row(Icons.notifications_outlined, 'Notifications',
               () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsScreen()))),
@@ -103,15 +104,22 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: AppColors.surfaceContainer, borderRadius: BorderRadius.circular(16)),
+    return NeuBox(
+      distance: 8,
+      padding: const EdgeInsets.all(18),
       child: Row(children: [
-        CircleAvatar(
-          radius: 32,
-          backgroundColor: AppColors.primary,
-          foregroundColor: Colors.white,
-          child: Text(_initials, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w500)),
+        NeuBox(
+          depth: NeuDepth.pressed,
+          radius: 34,
+          distance: 4,
+          padding: EdgeInsets.zero,
+          child: SizedBox(
+            width: 68,
+            height: 68,
+            child: Center(
+              child: Text(_initials, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: AppColors.primaryText)),
+            ),
+          ),
         ),
         const SizedBox(width: 16),
         Expanded(
@@ -178,12 +186,11 @@ class _Group extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
+    return NeuBox(
+      padding: const EdgeInsets.symmetric(vertical: 6),
       child: Column(children: [
         for (final (i, r) in rows.indexed) ...[
-          if (i > 0) const Divider(height: 1, indent: 56),
+          if (i > 0) const Divider(height: 1, indent: 56, endIndent: 16, color: AppColors.outlineVariant),
           ListTile(
             leading: Icon(r.icon, color: r.danger ? AppColors.error : AppColors.onSurface),
             title: Text(r.label, style: TextStyle(color: r.danger ? AppColors.error : null)),
@@ -226,10 +233,10 @@ class _StudentDetails extends StatelessWidget {
     return AsyncBody<Map<String, dynamic>>(
       load: () async => (await api.get('/api/students/me')).data as Map<String, dynamic>,
       builder: (context, s, _) => ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(20),
         children: [
-          Card(
-            margin: EdgeInsets.zero,
+          NeuBox(
+            padding: const EdgeInsets.symmetric(vertical: 6),
             child: Column(children: [
               for (final (key, label) in _fields)
                 if (s[key] != null && '${s[key]}'.isNotEmpty)
