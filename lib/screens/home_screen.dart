@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../core/theme.dart';
+import '../widgets/neu.dart';
+
 import 'account_screen.dart';
 import 'assessments_screen.dart';
 import 'courses_screen.dart';
@@ -39,17 +42,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: _go,
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.menu_book_outlined), selectedIcon: Icon(Icons.menu_book), label: 'Courses'),
-          NavigationDestination(icon: Icon(Icons.videocam_outlined), selectedIcon: Icon(Icons.videocam), label: 'Live'),
-          NavigationDestination(icon: Icon(Icons.assignment_outlined), selectedIcon: Icon(Icons.assignment), label: 'Tests'),
-          NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Profile'),
-        ],
-      ),
+      bottomNavigationBar: _NeuNavBar(selected: _tab, onSelect: _go),
     );
   }
 }
@@ -60,4 +53,69 @@ abstract final class HomeTab {
   static const live = 2;
   static const tests = 3;
   static const profile = 4;
+}
+
+/// The bottom bar: five icons on the grey ground; the open tab sits pressed in, in orange.
+class _NeuNavBar extends StatelessWidget {
+  const _NeuNavBar({required this.selected, required this.onSelect});
+
+  final int selected;
+  final ValueChanged<int> onSelect;
+
+  static const _items = <(IconData, IconData, String)>[
+    (Icons.home_outlined, Icons.home, 'Home'),
+    (Icons.menu_book_outlined, Icons.menu_book, 'Courses'),
+    (Icons.videocam_outlined, Icons.videocam, 'Live'),
+    (Icons.assignment_outlined, Icons.assignment, 'Tests'),
+    (Icons.person_outline, Icons.person, 'Profile'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        boxShadow: [BoxShadow(color: AppColors.shadowDark, offset: Offset(0, -4), blurRadius: 12)],
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
+          child: Row(children: [
+            for (final (i, (icon, activeIcon, label)) in _items.indexed)
+              Expanded(
+                child: Semantics(
+                  selected: i == selected,
+                  button: true,
+                  label: label,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => onSelect(i),
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      NeuBox(
+                        depth: i == selected ? NeuDepth.pressed : NeuDepth.flat,
+                        radius: 14,
+                        distance: 3,
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                        child: Icon(i == selected ? activeIcon : icon, size: 22,
+                            color: i == selected ? AppColors.primaryText : AppColors.onSurfaceVariant),
+                      ),
+                      const SizedBox(height: 4),
+                      ExcludeSemantics(
+                        child: Text(label,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: i == selected ? FontWeight.w700 : FontWeight.w500,
+                              color: i == selected ? AppColors.primaryText : AppColors.onSurfaceVariant,
+                            )),
+                      ),
+                    ]),
+                  ),
+                ),
+              ),
+          ]),
+        ),
+      ),
+    );
+  }
 }
