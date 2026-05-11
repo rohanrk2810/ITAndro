@@ -5,6 +5,7 @@ import '../auth/auth_service.dart';
 import '../core/format.dart';
 import '../core/theme.dart';
 import '../widgets/async_list.dart';
+import '../widgets/neu.dart';
 import 'announcements_screen.dart';
 import 'courses_screen.dart';
 import 'finance_screen.dart';
@@ -52,22 +53,27 @@ class _Greeting extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
+      padding: const EdgeInsets.fromLTRB(20, 12, 12, 12),
       child: Row(children: [
-        CircleAvatar(
-          radius: 20,
-          backgroundColor: AppColors.primaryContainer,
-          foregroundColor: AppColors.onPrimaryContainer,
-          child: Text(_initials, style: const TextStyle(fontWeight: FontWeight.w500)),
+        NeuBox(
+          radius: 24,
+          distance: 4,
+          padding: EdgeInsets.zero,
+          child: SizedBox(
+            width: 48,
+            height: 48,
+            child: Center(child: Text(_initials, style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.primaryText))),
+          ),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: 14),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(_hello, style: const TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
             Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w500)),
           ]),
         ),
-        const NotificationBell(),
+        const NeuBox(radius: 24, distance: 4, padding: EdgeInsets.zero, child: NotificationBell()),
+        const SizedBox(width: 8),
       ]),
     );
   }
@@ -149,13 +155,13 @@ class _StudentDashboard extends StatelessWidget {
       builder: (context, h, reload) => RefreshIndicator(
         onRefresh: reload,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
           children: [
             _NextClassCard(session: h.nextClass, onSeeAll: () => onOpenTab(HomeTab.live)),
-            const SizedBox(height: 16),
+            const SizedBox(height: 20),
             if (h.continueCourse != null) ...[
               _ContinueCard(progress: h.continueCourse!),
-              const SizedBox(height: 16),
+              const SizedBox(height: 20),
             ],
             Row(children: [
               _StatTile(
@@ -163,26 +169,33 @@ class _StudentDashboard extends StatelessWidget {
                 label: 'Attendance',
                 onTap: () => _push(context, 'My progress', const ProgressScreen()),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 14),
               _StatTile(value: h.testsDue?.toString() ?? '–', label: 'Tests due', onTap: () => onOpenTab(HomeTab.tests)),
-              const SizedBox(width: 8),
+              const SizedBox(width: 14),
               _StatTile(
                 value: h.feesDue == null ? '–' : formatRupees(h.feesDue!),
                 label: 'Fees due',
                 onTap: () => _push(context, 'Fees', const FinanceScreen()),
               ),
             ]),
-            const SizedBox(height: 16),
+            const SizedBox(height: 20),
             Row(children: [
               const Expanded(child: Text('Announcements', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500))),
               TextButton(onPressed: () => _push(context, 'Announcements', const AnnouncementsScreen()), child: const Text('See all')),
             ]),
-            if (h.news.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 8),
-                child: Text('No announcements.', style: TextStyle(color: AppColors.onSurfaceVariant)),
-              ),
-            for (final a in h.news) _NewsRow(item: a),
+            NeuBox(
+              depth: NeuDepth.pressed,
+              radius: 16,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              child: Column(children: [
+                if (h.news.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: Text('No announcements.', style: TextStyle(color: AppColors.onSurfaceVariant)),
+                  ),
+                for (final a in h.news) _NewsRow(item: a),
+              ]),
+            ),
           ],
         ),
       ),
@@ -205,35 +218,34 @@ class _NextClassCard extends StatelessWidget {
         : live
             ? 'LIVE NOW'
             : 'NEXT LIVE CLASS · ${_when(s['sessionDate'] as String?, s['startTime'] as String?)}';
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: AppColors.tertiaryContainer, borderRadius: BorderRadius.circular(16)),
+    return NeuBox(
+      distance: 8,
+      padding: const EdgeInsets.all(18),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, letterSpacing: 0.5, color: AppColors.onTertiaryContainer)),
+        NeuLabel(label, color: live ? AppColors.error : AppColors.tertiary),
         const SizedBox(height: 6),
         Text(
           s == null ? 'No live class coming up' : (s['topic'] as String? ?? s['courseTitle'] as String? ?? 'Live class'),
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w500, color: AppColors.onTertiaryContainer),
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w500),
         ),
         if (s != null) ...[
           const SizedBox(height: 4),
           Text([s['courseTitle'], s['batchCode']].where((e) => e != null).join(' · '),
-              style: const TextStyle(fontSize: 14, color: AppColors.onTertiaryContainer)),
+              style: const TextStyle(fontSize: 14, color: AppColors.onSurfaceVariant)),
         ],
-        const SizedBox(height: 12),
-        if (s != null && s['joinable'] == true)
-          FilledButton.icon(
-            style: FilledButton.styleFrom(backgroundColor: live ? AppColors.error : AppColors.tertiary, minimumSize: const Size(0, 40)),
-            onPressed: () => joinLiveClass(context, s),
-            icon: const Icon(Icons.videocam_outlined, size: 18),
-            label: Text(live ? 'Join now' : 'Join class'),
-          )
-        else
-          OutlinedButton(
-            style: OutlinedButton.styleFrom(foregroundColor: AppColors.tertiary, minimumSize: const Size(0, 40)),
-            onPressed: onSeeAll,
-            child: const Text('See schedule'),
-          ),
+        const SizedBox(height: 14),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: s != null && s['joinable'] == true
+              ? NeuButton(
+                  primary: !live,
+                  danger: live,
+                  icon: Icons.videocam_outlined,
+                  label: live ? 'Join now' : 'Join class',
+                  onPressed: () => joinLiveClass(context, s),
+                )
+              : NeuButton(label: 'See schedule', onPressed: onSeeAll),
+        ),
       ]),
     );
   }
@@ -251,28 +263,23 @@ class _ContinueCard extends StatelessWidget {
     final p = progress;
     final pct = ((p['progressPercent'] as num?) ?? 0).toDouble();
     final title = p['courseTitle'] as String? ?? 'Course #${p['courseId']}';
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      margin: EdgeInsets.zero,
-      child: InkWell(
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => CourseDetailScreen(courseId: (p['courseId'] as num).toInt(), title: title)),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('CONTINUE LEARNING',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, letterSpacing: 0.5, color: AppColors.onSurfaceVariant)),
-            const SizedBox(height: 8),
-            Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
-            const SizedBox(height: 10),
-            ClipRRect(borderRadius: BorderRadius.circular(2), child: LinearProgressIndicator(value: pct / 100, minHeight: 4)),
-            const SizedBox(height: 8),
-            Text('${p['completedLessons'] ?? 0} of ${p['totalLessons'] ?? 0} lessons · ${pct.round()}% done',
-                style: const TextStyle(fontSize: 14, color: AppColors.onSurfaceVariant)),
-          ]),
-        ),
+    return NeuBox(
+      distance: 8,
+      padding: const EdgeInsets.all(18),
+      semanticLabel: 'Continue $title',
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => CourseDetailScreen(courseId: (p['courseId'] as num).toInt(), title: title)),
       ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const NeuLabel('Continue learning'),
+        const SizedBox(height: 8),
+        Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
+        const SizedBox(height: 12),
+        NeuProgress(value: pct / 100),
+        const SizedBox(height: 10),
+        Text('${p['completedLessons'] ?? 0} of ${p['totalLessons'] ?? 0} lessons · ${pct.round()}% done',
+            style: const TextStyle(fontSize: 14, color: AppColors.onSurfaceVariant)),
+      ]),
     );
   }
 }
@@ -287,25 +294,20 @@ class _StatTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Expanded(
-      child: Material(
-        color: AppColors.surfaceContainer,
-        borderRadius: BorderRadius.circular(12),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w500)),
-              ),
-              const SizedBox(height: 4),
-              Text(label, style: const TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
-            ]),
+      child: NeuBox(
+        radius: 16,
+        padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
+        semanticLabel: '$label $value',
+        onTap: onTap,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w500)),
           ),
-        ),
+          const SizedBox(height: 4),
+          Text(label, style: const TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
+        ]),
       ),
     );
   }
@@ -319,9 +321,8 @@ class _NewsRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final date = (item['createdAt'] as String? ?? '').split('T').first;
-    return Container(
+    return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
-      decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.outlineVariant))),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Container(
           margin: const EdgeInsets.only(top: 6, right: 12),
@@ -363,16 +364,16 @@ class _StaffDashboard extends StatelessWidget {
       builder: (context, s, reload) => RefreshIndicator(
         onRefresh: reload,
         child: GridView.count(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(20),
           crossAxisCount: 2,
-          mainAxisSpacing: 8,
-          crossAxisSpacing: 8,
+          mainAxisSpacing: 16,
+          crossAxisSpacing: 16,
           childAspectRatio: 1.5,
           children: [
             for (final (key, label) in _tiles)
-              Container(
+              NeuBox(
+                radius: 16,
                 padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(color: AppColors.surfaceContainer, borderRadius: BorderRadius.circular(12)),
                 child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('${s[key] ?? 0}', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w500)),
                   const SizedBox(height: 4),
