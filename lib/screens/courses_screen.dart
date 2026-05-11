@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../auth/auth_service.dart';
 import '../core/theme.dart';
 import '../widgets/async_list.dart';
+import '../widgets/neu.dart';
 import 'lesson_screen.dart';
 
 /// My courses: a student's enrolled courses with progress; staff see the course catalogue.
@@ -21,11 +22,12 @@ class _CoursesScreenState extends State<CoursesScreen> {
   String _query = '';
   _Filter _filter = _Filter.all;
 
+  /// Badge letters take turns in these inks, so neighbouring courses are easy to tell apart.
   static const _tints = <(Color, Color)>[
-    (AppColors.primaryContainer, AppColors.onPrimaryContainer),
-    (AppColors.tertiaryContainer, AppColors.onTertiaryContainer),
-    (Color(0xFFE8DEF8), Color(0xFF21005D)),
-    (Color(0xFFDDF3DD), Color(0xFF1B5E20)),
+    (AppColors.surface, AppColors.primaryText),
+    (AppColors.surface, AppColors.tertiary),
+    (AppColors.surface, Color(0xFF5B3BA8)),
+    (AppColors.surface, Color(0xFF2E7D32)),
   ];
 
   /// One row per course: id, title, code, and for a student completedLessons, totalLessons, progressPercent.
@@ -78,25 +80,47 @@ class _CoursesScreenState extends State<CoursesScreen> {
     final student = auth.user!.role == 'STUDENT';
     return Column(children: [
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SearchBar(
-            hintText: 'Search courses',
-            leading: const Icon(Icons.search),
-            elevation: const WidgetStatePropertyAll(0),
-            backgroundColor: const WidgetStatePropertyAll(AppColors.surfaceContainer),
-            onChanged: (v) => setState(() => _query = v),
+          NeuBox(
+            depth: NeuDepth.pressed,
+            radius: 26,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(children: [
+              const Icon(Icons.search, color: AppColors.onSurfaceVariant),
+              const SizedBox(width: 10),
+              Expanded(
+                child: TextField(
+                  decoration: const InputDecoration(hintText: 'Search courses', border: InputBorder.none, isDense: true),
+                  onChanged: (v) => setState(() => _query = v),
+                ),
+              ),
+            ]),
           ),
           if (student) ...[
-            const SizedBox(height: 12),
-            Wrap(spacing: 8, children: [
-              for (final (f, label) in const [(_Filter.all, 'All'), (_Filter.inProgress, 'In progress'), (_Filter.completed, 'Completed')])
-                FilterChip(
-                  label: Text(label),
-                  selected: _filter == f,
-                  onSelected: (_) => setState(() => _filter = f),
-                  selectedColor: AppColors.primaryContainer,
+            const SizedBox(height: 16),
+            Row(children: [
+              for (final (f, label) in const [
+                (_Filter.all, 'All'),
+                (_Filter.inProgress, 'In progress'),
+                (_Filter.completed, 'Completed')
+              ]) ...[
+                NeuBox(
+                  depth: _filter == f ? NeuDepth.pressed : NeuDepth.raised,
+                  radius: 18,
+                  distance: 4,
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+                  onTap: () => setState(() => _filter = f),
+                  semanticLabel: label,
+                  child: Text(label,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        color: _filter == f ? AppColors.primaryText : AppColors.onSurfaceVariant,
+                      )),
                 ),
+                const SizedBox(width: 12),
+              ],
             ]),
           ],
         ]),
@@ -115,9 +139,9 @@ class _CoursesScreenState extends State<CoursesScreen> {
                       Padding(padding: EdgeInsets.all(32), child: Center(child: Text('No course matches.'))),
                     ])
                   : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
                       itemCount: items.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 12),
+                      separatorBuilder: (_, __) => const SizedBox(height: 18),
                       itemBuilder: (context, i) => _CourseCard(
                         course: items[i],
                         badge: _badge(items[i]),
@@ -157,43 +181,40 @@ class _CourseCard extends StatelessWidget {
     final meta = pct != null
         ? '${c['completedLessons'] ?? 0} of ${c['totalLessons'] ?? 0} lessons'
         : [c['code'], c['level'], if (hours != null) '$hours h'].where((e) => e != null).join(' · ');
-    return Card(
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onOpen,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(children: [
-            Container(
-              width: 56,
-              height: 56,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: tint.$1, borderRadius: BorderRadius.circular(12)),
-              child: Text(badge, style: TextStyle(color: tint.$2, fontSize: 18, fontWeight: FontWeight.w700)),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(c['title'] as String? ?? '', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
-                const SizedBox(height: 4),
-                Text(meta, style: const TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
-                if (pct != null) ...[
-                  const SizedBox(height: 8),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(2),
-                    child: LinearProgressIndicator(value: (pct / 100).clamp(0, 1).toDouble(), minHeight: 4),
-                  ),
-                ],
-              ]),
-            ),
-            const SizedBox(width: 12),
-            pct != null
-                ? Text('${pct.round()}%', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.onSurfaceVariant))
-                : const Icon(Icons.chevron_right, color: AppColors.outline),
+    return NeuBox(
+      padding: const EdgeInsets.all(14),
+      semanticLabel: c['title'] as String?,
+      onTap: onOpen,
+      child: Row(children: [
+        NeuBox(
+          depth: NeuDepth.pressed,
+          radius: 14,
+          distance: 4,
+          padding: EdgeInsets.zero,
+          child: SizedBox(
+            width: 56,
+            height: 56,
+            child: Center(child: Text(badge, style: TextStyle(color: tint.$2, fontSize: 18, fontWeight: FontWeight.w700))),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(c['title'] as String? ?? '', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
+            const SizedBox(height: 4),
+            Text(meta, style: const TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
+            if (pct != null) ...[
+              const SizedBox(height: 10),
+              NeuProgress(value: pct / 100, height: 8),
+            ],
           ]),
         ),
-      ),
+        const SizedBox(width: 12),
+        pct != null
+            ? Text('${pct.round()}%',
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.onSurfaceVariant))
+            : const Icon(Icons.chevron_right, color: AppColors.outline),
+      ]),
     );
   }
 }
@@ -223,11 +244,13 @@ class CourseDetailScreen extends StatelessWidget {
 
           Future<void> openLesson(Map<String, dynamic> l) async {
             if (l['accessible'] != true) {
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('This lesson is locked. Enrol in the course to open it.')));
+              ScaffoldMessenger.of(context)
+                  .showSnackBar(const SnackBar(content: Text('This lesson is locked. Enrol in the course to open it.')));
               return;
             }
             await Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => LessonScreen(courseTitle: course['title'] as String? ?? title, detail: d, lessonId: (l['id'] as num).toInt()),
+              builder: (_) =>
+                  LessonScreen(courseTitle: course['title'] as String? ?? title, detail: d, lessonId: (l['id'] as num).toInt()),
             ));
             await reload();
           }
@@ -242,10 +265,11 @@ class CourseDetailScreen extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     if (course['summary'] != null)
-                      Text(course['summary'] as String, style: const TextStyle(fontSize: 14, height: 1.4, color: AppColors.onSurfaceVariant)),
+                      Text(course['summary'] as String,
+                          style: const TextStyle(fontSize: 14, height: 1.4, color: AppColors.onSurfaceVariant)),
                     if (progress != null) ...[
                       const SizedBox(height: 16),
-                      ClipRRect(borderRadius: BorderRadius.circular(2), child: LinearProgressIndicator(value: pct / 100, minHeight: 6)),
+                      NeuProgress(value: pct / 100),
                       const SizedBox(height: 6),
                       Text('${progress['completedLessons']} of ${progress['totalLessons']} lessons done · ${pct.round()}%',
                           style: const TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
@@ -254,24 +278,24 @@ class CourseDetailScreen extends StatelessWidget {
                       const SizedBox(height: 16),
                       SizedBox(
                         width: double.infinity,
-                        child: FilledButton.icon(
+                        child: NeuButton(
+                          primary: true,
+                          icon: Icons.play_arrow,
+                          label: progress == null || pct == 0 ? 'Start learning' : 'Continue: ${next.lesson['title'] ?? ''}',
                           onPressed: () => openLesson(next.lesson),
-                          icon: const Icon(Icons.play_arrow),
-                          label: Text(progress == null || pct == 0 ? 'Start learning' : 'Continue: ${next.lesson['title'] ?? ''}',
-                              maxLines: 1, overflow: TextOverflow.ellipsis),
                         ),
                       ),
                     ],
                   ]),
                 ),
-                if (modules.isEmpty)
-                  const Padding(padding: EdgeInsets.all(16), child: Text('This course has no lessons yet.')),
+                if (modules.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Text('This course has no lessons yet.')),
                 for (final (mi, m) in modules.indexed) ...[
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text('MODULE ${mi + 1}',
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, letterSpacing: 0.5, color: AppColors.primary)),
+                          style: const TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.w500, letterSpacing: 0.5, color: AppColors.primaryText)),
                       Text(m['title'] as String? ?? '', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
                     ]),
                   ),
