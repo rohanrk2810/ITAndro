@@ -7,6 +7,7 @@ import '../core/api_client.dart';
 import '../core/format.dart';
 import '../core/theme.dart';
 import '../widgets/async_list.dart';
+import '../widgets/neu.dart';
 import 'lesson_screen.dart';
 import 'live_room_screen.dart';
 
@@ -25,17 +26,32 @@ class _LiveClassesScreenState extends State<LiveClassesScreen> {
   Widget build(BuildContext context) {
     return Column(children: [
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-        child: SizedBox(
-          width: double.infinity,
-          child: SegmentedButton<bool>(
-            segments: const [
-              ButtonSegment(value: false, label: Text('Upcoming')),
-              ButtonSegment(value: true, label: Text('Past and recordings')),
-            ],
-            selected: {_past},
-            onSelectionChanged: (v) => setState(() => _past = v.first),
-          ),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+        child: NeuBox(
+          depth: NeuDepth.pressed,
+          radius: 24,
+          padding: const EdgeInsets.all(4),
+          child: Row(children: [
+            for (final (past, label) in const [(false, 'Upcoming'), (true, 'Past and recordings')])
+              Expanded(
+                child: NeuBox(
+                  depth: _past == past ? NeuDepth.raised : NeuDepth.flat,
+                  radius: 20,
+                  distance: 3,
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  onTap: () => setState(() => _past = past),
+                  semanticLabel: label,
+                  child: Center(
+                    child: Text(label,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                          color: _past == past ? AppColors.primaryText : AppColors.onSurfaceVariant,
+                        )),
+                  ),
+                ),
+              ),
+          ]),
         ),
       ),
       Expanded(
@@ -85,15 +101,15 @@ class _Upcoming extends StatelessWidget {
         return RefreshIndicator(
           onRefresh: reload,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
             children: [
-              for (final s in live) ...[_LiveCard(session: s), const SizedBox(height: 12)],
+              for (final s in live) ...[_LiveCard(session: s), const SizedBox(height: 20)],
               for (final MapEntry(key: day, value: list) in days.entries) ...[
                 Padding(
                   padding: const EdgeInsets.fromLTRB(0, 8, 0, 8),
                   child: Text(day, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: AppColors.onSurfaceVariant)),
                 ),
-                for (final s in list) ...[_ClassRow(session: s), const SizedBox(height: 8)],
+                for (final s in list) ...[_ClassRow(session: s), const SizedBox(height: 16)],
               ],
             ],
           ),
@@ -118,13 +134,9 @@ class _LiveCard extends StatelessWidget {
     final s = session;
     final started = DateTime.tryParse(s['startedAt'] as String? ?? '');
     final minutes = started == null ? null : DateTime.now().difference(started.toLocal()).inMinutes;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.error, width: 2),
-      ),
+    return NeuBox(
+      distance: 8,
+      padding: const EdgeInsets.all(18),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Container(
@@ -144,11 +156,11 @@ class _LiveCard extends StatelessWidget {
         const SizedBox(height: 12),
         SizedBox(
           width: double.infinity,
-          child: FilledButton.icon(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+          child: NeuButton(
+            danger: true,
+            icon: Icons.videocam_outlined,
+            label: 'Join now',
             onPressed: s['joinable'] == true ? () => joinLiveClass(context, s) : null,
-            icon: const Icon(Icons.videocam_outlined),
-            label: const Text('Join now'),
           ),
         ),
       ]),
@@ -166,11 +178,9 @@ class _ClassRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = session;
     final clock = clock12(s['startTime'] as String?).split(' ');
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
-        child: Row(children: [
+    return NeuBox(
+      padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+      child: Row(children: [
           SizedBox(
             width: 52,
             child: Column(children: [
@@ -186,14 +196,8 @@ class _ClassRow extends StatelessWidget {
               Text(_classMeta(s), style: const TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
             ]),
           ),
-          if (s['joinable'] == true)
-            FilledButton(
-              style: FilledButton.styleFrom(minimumSize: const Size(0, 40), padding: const EdgeInsets.symmetric(horizontal: 16)),
-              onPressed: () => joinLiveClass(context, s),
-              child: const Text('Join'),
-            ),
-        ]),
-      ),
+          if (s['joinable'] == true) NeuButton(primary: true, label: 'Join', onPressed: () => joinLiveClass(context, s)),
+      ]),
     );
   }
 }
@@ -211,22 +215,21 @@ class _Past extends StatelessWidget {
       builder: (context, items, reload) => RefreshIndicator(
         onRefresh: reload,
         child: ListView.separated(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
           itemCount: items.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 8),
+          separatorBuilder: (_, __) => const SizedBox(height: 16),
           itemBuilder: (context, i) {
             final s = items[i];
             final hasRecording = ((s['recordingBytes'] as num?) ?? 0) > 0;
-            return Card(
-              margin: EdgeInsets.zero,
-              clipBehavior: Clip.antiAlias,
+            return NeuBox(
+              padding: const EdgeInsets.symmetric(vertical: 4),
               child: ListTile(
                 contentPadding: const EdgeInsets.fromLTRB(16, 6, 12, 6),
                 title: Text(_classTitle(s), style: const TextStyle(fontWeight: FontWeight.w500)),
                 subtitle: Text('${dayLabel(s['sessionDate'] as String?)}, ${clock12(s['startTime'] as String?)}\n${_classMeta(s)}'),
                 isThreeLine: true,
                 trailing: hasRecording
-                    ? const Icon(Icons.play_circle_outline, color: AppColors.primary, size: 32)
+                    ? const Icon(Icons.play_circle_outline, color: AppColors.primaryText, size: 32)
                     : const Text('No recording', style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
                 onTap: hasRecording
                     ? () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => RecordingScreen(session: s)))
