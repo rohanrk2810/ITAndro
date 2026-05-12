@@ -7,6 +7,7 @@ import '../auth/auth_service.dart';
 import '../core/api_client.dart';
 import '../core/secure_test.dart';
 import '../core/theme.dart';
+import '../widgets/neu.dart';
 
 /// Sitting a test: one question at a time, a countdown, autosave, then the result.
 /// Choice, true/false, short answer and coding (typed as text) are supported; secure tests never reach this screen.
@@ -256,25 +257,32 @@ class _QuizAttemptScreenState extends State<QuizAttemptScreen> with WidgetsBindi
           leading: IconButton(icon: const Icon(Icons.close), tooltip: 'Leave the test', onPressed: () => Navigator.maybePop(context)),
           title: Text(widget.paper['title'] as String? ?? 'Test', maxLines: 1, overflow: TextOverflow.ellipsis),
           actions: [
-            Container(
-              margin: const EdgeInsets.only(right: 12),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: low ? const Color(0xFFFFDAD6) : AppColors.surfaceContainer,
-                borderRadius: BorderRadius.circular(16),
+            Padding(
+              padding: const EdgeInsets.only(right: 16),
+              child: Center(
+                child: NeuBox(
+                  depth: NeuDepth.pressed,
+                  radius: 18,
+                  distance: 3,
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Icons.timer_outlined, size: 16, color: low ? AppColors.error : AppColors.primaryText),
+                    const SizedBox(width: 6),
+                    Text(_clockText(),
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                          color: low ? AppColors.error : AppColors.primaryText,
+                        )),
+                  ]),
+                ),
               ),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(Icons.timer_outlined, size: 16, color: low ? const Color(0xFF410002) : AppColors.onSurface),
-                const SizedBox(width: 6),
-                Text(_clockText(),
-                    style: TextStyle(fontWeight: FontWeight.w500, fontFeatures: const [FontFeature.tabularFigures()], color: low ? const Color(0xFF410002) : AppColors.onSurface)),
-              ]),
             ),
           ],
         ),
         body: Column(children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
             child: Column(children: [
               Row(children: [
                 Text('Question ${_index + 1} of ${_questions.length}', style: const TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
@@ -282,18 +290,15 @@ class _QuizAttemptScreenState extends State<QuizAttemptScreen> with WidgetsBindi
                 Text('$answeredCount answered', style: const TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
               ]),
               const SizedBox(height: 8),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(2),
-                child: LinearProgressIndicator(value: (_index + 1) / _questions.length, minHeight: 4),
-              ),
+              NeuProgress(value: (_index + 1) / _questions.length),
             ]),
           ),
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+              padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
               children: [
                 Text('${q['marks']} ${q['marks'] == 1 ? 'mark' : 'marks'}${multi ? ' · choose all that apply' : ''}',
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.primary)),
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.primaryText)),
                 const SizedBox(height: 6),
                 Text(q['questionText'] as String? ?? '', style: const TextStyle(fontSize: 18, height: 1.4, fontWeight: FontWeight.w500)),
                 const SizedBox(height: 16),
@@ -307,7 +312,7 @@ class _QuizAttemptScreenState extends State<QuizAttemptScreen> with WidgetsBindi
                     style: type == 'CODING' ? const TextStyle(fontFamily: 'monospace') : null,
                     autocorrect: type != 'CODING',
                     enableSuggestions: type != 'CODING',
-                    decoration: InputDecoration(hintText: type == 'CODING' ? 'Write your code here' : 'Your answer', filled: true, fillColor: Colors.white),
+                    decoration: InputDecoration(hintText: type == 'CODING' ? 'Write your code here' : 'Your answer', filled: true, fillColor: AppColors.surfaceContainer),
                     contextMenuBuilder: _secure ? (context, state) => const SizedBox.shrink() : null,
                     onChanged: (v) => _typed(id, v),
                   ),
@@ -327,51 +332,60 @@ class _QuizAttemptScreenState extends State<QuizAttemptScreen> with WidgetsBindi
                         }
                       }),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 16),
                   ],
                 Align(
                   alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    onPressed: () => setState(() => _flagged.contains(id) ? _flagged.remove(id) : _flagged.add(id)),
-                    icon: Icon(_flagged.contains(id) ? Icons.flag : Icons.outlined_flag),
-                    label: Text(_flagged.contains(id) ? 'Marked for review' : 'Mark for review'),
+                  child: NeuBox(
+                    depth: _flagged.contains(id) ? NeuDepth.pressed : NeuDepth.raised,
+                    radius: 20,
+                    distance: 4,
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    onTap: () => setState(() => _flagged.contains(id) ? _flagged.remove(id) : _flagged.add(id)),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(_flagged.contains(id) ? Icons.flag : Icons.outlined_flag, size: 18, color: AppColors.primaryText),
+                      const SizedBox(width: 8),
+                      Text(_flagged.contains(id) ? 'Marked for review' : 'Mark for review',
+                          style: const TextStyle(fontWeight: FontWeight.w500, color: AppColors.primaryText)),
+                    ]),
                   ),
                 ),
               ],
             ),
           ),
           SizedBox(
-            height: 52,
+            height: 60,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
               itemCount: _questions.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              separatorBuilder: (_, __) => const SizedBox(width: 12),
               itemBuilder: (context, i) {
                 final qid = (_questions[i]['id'] as num).toInt();
                 final current = i == _index;
                 final done = _answered(qid);
                 final flagged = _flagged.contains(qid);
-                return Material(
-                  color: current ? AppColors.primary : done ? AppColors.primaryContainer : Colors.transparent,
-                  shape: CircleBorder(
-                    side: current || done ? BorderSide.none : BorderSide(color: flagged ? AppColors.primary : AppColors.outline, width: flagged ? 2 : 1),
-                  ),
-                  child: InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: () => _goTo(i),
-                    child: SizedBox(
-                      width: 36,
-                      height: 36,
-                      child: Center(
-                        child: Text('${i + 1}',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                              color: current ? Colors.white : done ? AppColors.onPrimaryContainer : AppColors.onSurfaceVariant,
-                            )),
-                      ),
-                    ),
+                return NeuBox(
+                  depth: current ? NeuDepth.flat : done ? NeuDepth.pressed : NeuDepth.raised,
+                  color: current ? AppColors.primary : AppColors.surface,
+                  radius: 18,
+                  distance: 3,
+                  padding: EdgeInsets.zero,
+                  onTap: () => _goTo(i),
+                  semanticLabel: 'Question ${i + 1}${done ? ', answered' : ''}${flagged ? ', marked for review' : ''}',
+                  child: SizedBox(
+                    width: 36,
+                    height: 36,
+                    child: Stack(alignment: Alignment.center, children: [
+                      Text('${i + 1}',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: current ? Colors.white : done ? AppColors.primaryText : AppColors.onSurfaceVariant,
+                          )),
+                      if (flagged && !current)
+                        const Positioned(top: 3, right: 5, child: Icon(Icons.flag, size: 10, color: AppColors.primaryText)),
+                    ]),
                   ),
                 );
               },
@@ -380,20 +394,14 @@ class _QuizAttemptScreenState extends State<QuizAttemptScreen> with WidgetsBindi
         ]),
         bottomNavigationBar: SafeArea(
           child: Container(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-            decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.outlineVariant))),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
             child: Row(children: [
-              Expanded(child: OutlinedButton(onPressed: _index == 0 ? null : () => _goTo(_index - 1), child: const Text('Previous'))),
-              const SizedBox(width: 12),
+              Expanded(child: NeuButton(label: 'Previous', onPressed: _index == 0 ? null : () => _goTo(_index - 1))),
+              const SizedBox(width: 16),
               Expanded(
                 child: last
-                    ? FilledButton(
-                        onPressed: _submitting ? null : _submit,
-                        child: _submitting
-                            ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                            : const Text('Submit test'),
-                      )
-                    : FilledButton(onPressed: () => _goTo(_index + 1), child: const Text('Save and next')),
+                    ? NeuButton(primary: true, label: 'Submit test', busy: _submitting, onPressed: _submit)
+                    : NeuButton(primary: true, label: 'Save and next', onPressed: () => _goTo(_index + 1)),
               ),
             ]),
           ),
@@ -414,34 +422,25 @@ class _OptionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: selected ? const Color(0xFFFFEDE5) : Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: selected ? AppColors.primary : AppColors.outlineVariant, width: selected ? 2 : 1),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 56),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Row(children: [
-              Container(
-                width: 28,
-                height: 28,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: selected ? AppColors.primary : AppColors.surfaceContainer),
-                child: Text(letter,
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: selected ? Colors.white : AppColors.onSurfaceVariant)),
-              ),
-              const SizedBox(width: 14),
-              Expanded(child: Text(text, style: const TextStyle(fontSize: 16))),
-            ]),
-          ),
+    return NeuBox(
+      depth: selected ? NeuDepth.pressed : NeuDepth.raised,
+      radius: 16,
+      distance: 5,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      onTap: onTap,
+      semanticLabel: '$letter. $text${selected ? ', chosen' : ''}',
+      child: Row(children: [
+        Container(
+          width: 30,
+          height: 30,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(shape: BoxShape.circle, color: selected ? AppColors.primary : AppColors.surfaceContainer),
+          child: Text(letter,
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: selected ? Colors.white : AppColors.onSurfaceVariant)),
         ),
-      ),
+        const SizedBox(width: 14),
+        Expanded(child: Text(text, style: TextStyle(fontSize: 16, fontWeight: selected ? FontWeight.w500 : FontWeight.w400))),
+      ]),
     );
   }
 }
