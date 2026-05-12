@@ -10,6 +10,7 @@ import '../core/api_client.dart';
 import '../core/downloads.dart';
 import '../core/env.dart';
 import '../core/theme.dart';
+import '../widgets/neu.dart';
 
 /// Every lesson of a course in order, each with its module's position, so the player can step through them.
 List<({Map<String, dynamic> lesson, int module})> flattenLessons(Map<String, dynamic> detail) => [
@@ -123,8 +124,7 @@ class _LessonScreenState extends State<LessonScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('MODULE ${_all[_index].module} · LESSON ${_index + 1}',
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, letterSpacing: 0.5, color: AppColors.primary)),
+                  NeuLabel('Module ${_all[_index].module} · Lesson ${_index + 1}', color: AppColors.primaryText),
                   const SizedBox(height: 4),
                   Text(l['title'] as String? ?? 'Lesson', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w500)),
                   const SizedBox(height: 4),
@@ -169,22 +169,15 @@ class _LessonScreenState extends State<LessonScreen> {
       ]),
       bottomNavigationBar: SafeArea(
         child: Container(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-          decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.outlineVariant))),
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+          color: AppColors.surface,
           child: Row(children: [
-            Expanded(
-              child: OutlinedButton(onPressed: _index > 0 ? () => _go(_index - 1) : null, child: const Text('Previous')),
-            ),
-            const SizedBox(width: 12),
+            Expanded(child: NeuButton(label: 'Previous', onPressed: _index > 0 ? () => _go(_index - 1) : null)),
+            const SizedBox(width: 16),
             Expanded(
               child: _enrolled && !done && !_cameraWatched && l['accessible'] == true
-                  ? FilledButton(
-                      onPressed: _busy ? null : _markComplete,
-                      child: _busy
-                          ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                          : const Text('Mark complete'),
-                    )
-                  : FilledButton(onPressed: hasNext ? () => _go(_index + 1) : null, child: const Text('Next lesson')),
+                  ? NeuButton(primary: true, label: 'Mark complete', busy: _busy, onPressed: _markComplete)
+                  : NeuButton(primary: true, label: 'Next lesson', onPressed: hasNext ? () => _go(_index + 1) : null),
             ),
           ]),
         ),
@@ -215,7 +208,7 @@ class _LessonRow extends StatelessWidget {
     final locked = lesson['accessible'] != true;
     final minutes = lesson['durationMinutes'];
     return Material(
-      color: current ? const Color(0xFFFFEDE5) : Colors.transparent,
+      color: current ? AppColors.surfaceContainer : Colors.transparent,
       child: InkWell(
         onTap: onTap,
         child: ConstrainedBox(
