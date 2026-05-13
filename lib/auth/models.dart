@@ -6,6 +6,7 @@ class AppUser {
     required this.id,
     required this.fullName,
     required this.email,
+    this.phone,
     required this.role,
     required this.roleDisplayName,
     required this.extraRoles,
@@ -15,6 +16,9 @@ class AppUser {
   final int id;
   final String fullName;
   final String email;
+
+  /// For prefilling payment forms; may be missing.
+  final String? phone;
   final String role;
   final String roleDisplayName;
   final List<String> extraRoles;
@@ -29,6 +33,7 @@ class AppUser {
         id: (j['id'] as num).toInt(),
         fullName: j['fullName'] as String? ?? '',
         email: j['email'] as String? ?? '',
+        phone: j['phone'] as String?,
         role: j['role'] as String,
         roleDisplayName: j['roleDisplayName'] as String? ?? j['role'] as String,
         extraRoles: ((j['extraRoles'] as List?) ?? const []).cast<String>(),
