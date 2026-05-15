@@ -320,7 +320,7 @@ class _NewsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final date = (item['createdAt'] as String? ?? '').split('T').first;
+    final date = timeAgo(item['createdAt'] as String?);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [

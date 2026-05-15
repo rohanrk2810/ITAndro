@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../auth/auth_service.dart';
+import '../core/format.dart';
+import '../core/theme.dart';
 import '../widgets/async_list.dart';
+import '../widgets/neu.dart';
 
 class AnnouncementsScreen extends StatelessWidget {
   const AnnouncementsScreen({super.key});
@@ -20,23 +23,27 @@ class AnnouncementsScreen extends StatelessWidget {
       builder: (context, items, reload) => RefreshIndicator(
         onRefresh: reload,
         child: ListView.separated(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
           itemCount: items.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 8),
+          separatorBuilder: (_, __) => const SizedBox(height: 20),
           itemBuilder: (context, i) {
             final a = items[i] as Map<String, dynamic>;
-            final date = (a['createdAt'] as String? ?? '').split('T').first;
-            return Card(
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(a['title'] as String? ?? '', style: Theme.of(context).textTheme.titleMedium),
-                  const SizedBox(height: 4),
-                  Text('${a['category'] ?? ''} · $date', style: Theme.of(context).textTheme.bodySmall),
-                  const SizedBox(height: 8),
-                  Text(a['message'] as String? ?? ''),
+            final category = a['category'] as String?;
+            return NeuBox(
+              padding: const EdgeInsets.all(18),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  if (category != null && category.isNotEmpty) ...[
+                    NeuLabel(category.replaceAll('_', ' '), color: AppColors.primaryText),
+                    const SizedBox(width: 8),
+                  ],
+                  Text(timeAgo(a['createdAt'] as String?), style: const TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
                 ]),
-              ),
+                const SizedBox(height: 8),
+                Text(a['title'] as String? ?? '', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w500)),
+                const SizedBox(height: 8),
+                SelectableText(a['message'] as String? ?? '', style: const TextStyle(fontSize: 15, height: 1.45)),
+              ]),
             );
           },
         ),

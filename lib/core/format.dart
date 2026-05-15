@@ -39,3 +39,15 @@ String formatRupees(num amount) {
   }
   return '${amount < 0 ? '-' : ''}₹$out';
 }
+
+/// "Just now", "5 min ago", "3 hours ago", "Yesterday" or the day, for a server timestamp (ISO, UTC or with offset).
+String timeAgo(String? iso, {DateTime? now}) {
+  final t = iso == null ? null : DateTime.tryParse(iso)?.toLocal();
+  if (t == null) return '';
+  final at = now ?? DateTime.now();
+  final d = at.difference(t);
+  if (d.inMinutes < 1) return 'Just now';
+  if (d.inMinutes < 60) return '${d.inMinutes} min ago';
+  if (d.inHours < 24 && DateUtils.isSameDay(t, at)) return '${d.inHours} ${d.inHours == 1 ? 'hour' : 'hours'} ago';
+  return dayLabel('${t.year.toString().padLeft(4, '0')}-${t.month.toString().padLeft(2, '0')}-${t.day.toString().padLeft(2, '0')}', now: at);
+}
