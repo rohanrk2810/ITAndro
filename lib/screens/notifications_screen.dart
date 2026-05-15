@@ -5,7 +5,10 @@ import 'package:provider/provider.dart';
 
 import '../auth/auth_service.dart';
 import '../core/api_client.dart';
+import '../core/format.dart';
+import '../core/theme.dart';
 import '../widgets/async_list.dart';
+import '../widgets/neu.dart';
 
 /// Bell for the app bar: shows the unread count, refreshed every minute and after the list is closed.
 class NotificationBell extends StatefulWidget {
@@ -80,55 +83,106 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     }
   }
 
+  Future<void> _markRead(Map<String, dynamic> n) async {
+    try {
+      await context.read<AuthService>().api.dio.put('/api/notifications/${n['id']}/read');
+      if (mounted) setState(() => n['read'] = true);
+    } catch (_) {
+      // Stays unread; the next open tries again.
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final api = context.read<AuthService>().api.dio;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Notifications'),
-        actions: [
-          IconButton(
-            tooltip: _unreadOnly ? 'Show all' : 'Unread only',
-            icon: Icon(_unreadOnly ? Icons.filter_alt : Icons.filter_alt_outlined),
-            onPressed: () => setState(() {
-              _unreadOnly = !_unreadOnly;
-              _refresh = UniqueKey();
-            }),
-          ),
-          IconButton(tooltip: 'Mark all read', icon: const Icon(Icons.done_all), onPressed: _markAll),
-        ],
+        actions: [TextButton(onPressed: _markAll, child: const Text('Mark all read'))],
       ),
-      body: AsyncBody<List<dynamic>>(
-        key: _refresh,
-        load: () async => (await api.get('/api/notifications', queryParameters: {'unreadOnly': _unreadOnly, 'size': 50})).data['content'] as List,
-        isEmpty: (n) => n.isEmpty,
-        emptyText: _unreadOnly ? 'No unread notifications.' : 'No notifications.',
-        builder: (context, items, reload) => RefreshIndicator(
-          onRefresh: reload,
-          child: ListView.separated(
-            itemCount: items.length,
-            separatorBuilder: (_, __) => const Divider(height: 1),
-            itemBuilder: (context, i) {
-              final n = items[i] as Map<String, dynamic>;
-              final unread = n['read'] != true;
-              return ListTile(
-                leading: Icon(unread ? Icons.circle : Icons.circle_outlined, size: 12, color: unread ? Theme.of(context).colorScheme.primary : null),
-                title: Text(n['title'] as String? ?? '', style: TextStyle(fontWeight: unread ? FontWeight.bold : FontWeight.normal)),
-                subtitle: Text('${n['message'] ?? ''}\n${(n['createdAt'] as String? ?? '').replaceFirst('T', ' ').split('.').first}'),
-                isThreeLine: true,
-                onTap: unread
-                    ? () async {
-                        try {
-                          await api.put('/api/notifications/${n['id']}/read');
-                          if (mounted) setState(() => _refresh = UniqueKey());
-                        } catch (_) {}
-                      }
-                    : null,
-              );
-            },
+      body: Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+          child: NeuBox(
+            depth: NeuDepth.pressed,
+            radius: 24,
+            padding: const EdgeInsets.all(4),
+            child: Row(children: [
+              for (final (unread, label) in const [(false, 'All'), (true, 'Unread')])
+                Expanded(
+                  child: NeuBox(
+                    depth: _unreadOnly == unread ? NeuDepth.raised : NeuDepth.flat,
+                    radius: 20,
+                    distance: 3,
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    semanticLabel: label,
+                    onTap: () => setState(() {
+                      _unreadOnly = unread;
+                      _refresh = UniqueKey();
+                    }),
+                    child: Center(
+                      child: Text(label,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                            color: _unreadOnly == unread ? AppColors.primaryText : AppColors.onSurfaceVariant,
+                          )),
+                    ),
+                  ),
+                ),
+            ]),
           ),
         ),
-      ),
+        Expanded(
+          child: AsyncBody<List<Map<String, dynamic>>>(
+            key: _refresh,
+            load: () async =>
+                ((await api.get('/api/notifications', queryParameters: {'unreadOnly': _unreadOnly, 'size': 50})).data['content'] as List)
+                    .cast<Map<String, dynamic>>(),
+            isEmpty: (n) => n.isEmpty,
+            emptyText: _unreadOnly ? 'No unread notifications.' : 'No notifications.',
+            builder: (context, items, reload) => RefreshIndicator(
+              onRefresh: reload,
+              child: ListView.separated(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                itemCount: items.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 16),
+                itemBuilder: (context, i) {
+                  final n = items[i];
+                  final unread = n['read'] != true;
+                  return NeuBox(
+                    depth: unread ? NeuDepth.raised : NeuDepth.pressed,
+                    radius: 16,
+                    padding: const EdgeInsets.all(16),
+                    onTap: unread ? () => _markRead(n) : null,
+                    semanticLabel: unread ? 'Unread: ${n['title']}' : null,
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Container(
+                        margin: const EdgeInsets.only(top: 6, right: 12),
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(color: unread ? AppColors.primary : Colors.transparent, shape: BoxShape.circle),
+                      ),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(n['title'] as String? ?? '',
+                              style: TextStyle(fontSize: 15, fontWeight: unread ? FontWeight.w700 : FontWeight.w500)),
+                          if ((n['message'] as String? ?? '').isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(n['message'] as String, style: const TextStyle(fontSize: 14, height: 1.35, color: AppColors.onSurfaceVariant)),
+                          ],
+                          const SizedBox(height: 6),
+                          Text(timeAgo(n['createdAt'] as String?), style: const TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
+                        ]),
+                      ),
+                    ]),
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      ]),
     );
   }
 }
