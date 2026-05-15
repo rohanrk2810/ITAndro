@@ -20,4 +20,13 @@ void main() {
     expect(clock12('00:30'), '12:30 AM');
     expect(clock12('12:05'), '12:05 PM');
   });
+
+  test('times read as how long ago', () {
+    final now = DateTime(2026, 12, 10, 15);
+    expect(timeAgo(DateTime(2026, 12, 10, 14, 59, 30).toIso8601String(), now: now), 'Just now');
+    expect(timeAgo(DateTime(2026, 12, 10, 14, 40).toIso8601String(), now: now), '20 min ago');
+    expect(timeAgo(DateTime(2026, 12, 10, 12).toIso8601String(), now: now), '3 hours ago');
+    expect(timeAgo(DateTime(2026, 12, 9, 20).toIso8601String(), now: now), 'Yesterday');
+    expect(timeAgo(null), '');
+  });
 }
