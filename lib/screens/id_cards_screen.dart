@@ -7,7 +7,9 @@ import 'package:provider/provider.dart';
 import '../auth/auth_service.dart';
 import '../core/api_client.dart';
 import '../core/downloads.dart';
+import '../core/theme.dart';
 import '../widgets/async_list.dart';
+import '../widgets/neu.dart';
 
 /// The signed-in person's own ID cards, with the photo and a PDF. Issuing and revoking stay on the web app.
 class IdCardsScreen extends StatelessWidget {
@@ -23,7 +25,7 @@ class IdCardsScreen extends StatelessWidget {
       builder: (context, cards, reload) => RefreshIndicator(
         onRefresh: reload,
         child: ListView(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
           children: [for (final c in cards.cast<Map<String, dynamic>>()) _CardView(card: c, api: api)],
         ),
       ),
@@ -31,82 +33,110 @@ class IdCardsScreen extends StatelessWidget {
   }
 }
 
-class _CardView extends StatelessWidget {
+class _CardView extends StatefulWidget {
   const _CardView({required this.card, required this.api});
 
   final Map<String, dynamic> card;
   final Dio api;
 
-  Future<Uint8List?> _photo() async {
-    if (card['hasPhoto'] != true) return null;
+  @override
+  State<_CardView> createState() => _CardViewState();
+}
+
+class _CardViewState extends State<_CardView> {
+  late final Future<Uint8List?> _photo = _loadPhoto();
+
+  Future<Uint8List?> _loadPhoto() async {
+    if (widget.card['hasPhoto'] != true) return null;
     try {
-      final res = await api.get<List<int>>('/api/id-cards/${card['id']}/photo', options: Options(responseType: ResponseType.bytes));
+      final res = await widget.api.get<List<int>>('/api/id-cards/${widget.card['id']}/photo', options: Options(responseType: ResponseType.bytes));
       return Uint8List.fromList(res.data!);
     } catch (_) {
       return null;
     }
   }
 
+  Future<void> _pdf() async {
+    final card = widget.card;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final problem = await downloadAndOpen(widget.api, '/api/id-cards/${card['id']}/pdf', '${card['cardNo']}.pdf');
+      if (problem != null) messenger.showSnackBar(SnackBar(content: Text(problem)));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(apiErrorMessage(e, 'Could not download the ID card.'))));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final card = widget.card;
     final status = card['status'] as String? ?? '';
     final valid = status == 'ISSUED';
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            FutureBuilder<Uint8List?>(
-              future: _photo(),
-              builder: (context, snap) => ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: SizedBox(
-                  width: 84,
-                  height: 104,
-                  child: snap.data != null
-                      ? Image.memory(snap.data!, fit: BoxFit.cover)
-                      : const ColoredBox(color: Colors.black12, child: Icon(Icons.person, size: 44, color: Colors.black38)),
+    const muted = TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 22),
+      child: NeuBox(
+        padding: EdgeInsets.zero,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+            decoration: BoxDecoration(
+              color: valid ? AppColors.primary : AppColors.onSurfaceVariant,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+            ),
+            child: Row(children: [
+              const Text('SarasVidya', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
+              const Spacer(),
+              Text(status, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w500)),
+            ]),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(18),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              NeuBox(
+                depth: NeuDepth.pressed,
+                radius: 14,
+                padding: const EdgeInsets.all(5),
+                child: FutureBuilder<Uint8List?>(
+                  future: _photo,
+                  builder: (context, snap) => ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: SizedBox(
+                      width: 84,
+                      height: 104,
+                      child: snap.data != null
+                          ? Image.memory(snap.data!, fit: BoxFit.cover)
+                          : const Icon(Icons.person, size: 44, color: AppColors.outline),
+                    ),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(card['fullName'] as String? ?? '', style: Theme.of(context).textTheme.titleMedium),
-                Text('${card['personType']}${card['designation'] != null ? ' · ${card['designation']}' : ''}'),
-                if (card['personCode'] != null) Text('ID ${card['personCode']}'),
-                if (card['batchName'] != null) Text(card['batchName'] as String),
-                const SizedBox(height: 4),
-                Text('Card ${card['cardNo']}', style: Theme.of(context).textTheme.bodySmall),
-                Text('Valid until ${card['validUntil']}', style: Theme.of(context).textTheme.bodySmall),
-              ]),
-            ),
-          ]),
-          const SizedBox(height: 10),
-          Row(children: [
-            Chip(
-              label: Text(status),
-              backgroundColor: valid ? Colors.green.shade100 : Theme.of(context).colorScheme.errorContainer,
-              visualDensity: VisualDensity.compact,
-            ),
-            const Spacer(),
-            if (valid)
-              OutlinedButton.icon(
-                icon: const Icon(Icons.picture_as_pdf_outlined),
-                label: const Text('PDF'),
-                onPressed: () async {
-                  final messenger = ScaffoldMessenger.of(context);
-                  try {
-                    final problem = await downloadAndOpen(api, '/api/id-cards/${card['id']}/pdf', '${card['cardNo']}.pdf');
-                    if (problem != null) messenger.showSnackBar(SnackBar(content: Text(problem)));
-                  } catch (e) {
-                    messenger.showSnackBar(SnackBar(content: Text(apiErrorMessage(e, 'Could not download the ID card.'))));
-                  }
-                },
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(card['fullName'] as String? ?? '', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 4),
+                  Text('${card['personType']}${card['designation'] != null ? ' · ${card['designation']}' : ''}', style: muted),
+                  if (card['personCode'] != null)
+                    Text('ID ${card['personCode']}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: AppColors.primaryText)),
+                  if (card['batchName'] != null) Text(card['batchName'] as String, style: muted),
+                  const SizedBox(height: 8),
+                  Text('Card ${card['cardNo']}', style: muted),
+                  Text('Valid until ${card['validUntil']}', style: muted),
+                ]),
               ),
-          ]),
-          if (card['revokedReason'] != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Revoked: ${card['revokedReason']}')),
+            ]),
+          ),
+          if (card['revokedReason'] != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+              child: Text('Revoked: ${card['revokedReason']}', style: const TextStyle(fontSize: 13, color: AppColors.error)),
+            ),
+          if (valid)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
+              child: NeuButton(label: 'Download PDF', icon: Icons.picture_as_pdf_outlined, onPressed: _pdf),
+            ),
         ]),
       ),
     );
