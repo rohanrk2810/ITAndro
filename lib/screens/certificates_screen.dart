@@ -4,7 +4,10 @@ import 'package:provider/provider.dart';
 import '../auth/auth_service.dart';
 import '../core/api_client.dart';
 import '../core/downloads.dart';
+import '../core/format.dart';
+import '../core/theme.dart';
 import '../widgets/async_list.dart';
+import '../widgets/neu.dart';
 
 /// A student's certificates, each openable as a PDF. Issuing and revoking stay on the web app.
 class CertificatesScreen extends StatelessWidget {
@@ -36,21 +39,40 @@ class CertificatesScreen extends StatelessWidget {
       builder: (context, items, reload) => RefreshIndicator(
         onRefresh: reload,
         child: ListView.separated(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
           itemCount: items.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 8),
+          separatorBuilder: (_, __) => const SizedBox(height: 18),
           itemBuilder: (context, i) {
             final c = items[i] as Map<String, dynamic>;
             final revoked = c['status'] == 'REVOKED';
-            return Card(
-              child: ListTile(
-                leading: Icon(Icons.workspace_premium_outlined, color: revoked ? Theme.of(context).colorScheme.error : Colors.amber.shade700),
-                title: Text(c['courseTitle'] as String? ?? ''),
-                subtitle: Text('${c['certificateNo']} · issued ${c['issueDate']}${revoked ? '\nRevoked: ${c['revokedReason'] ?? ''}' : ''}'),
-                isThreeLine: revoked,
-                trailing: revoked ? null : const Icon(Icons.download),
-                onTap: revoked ? null : () => _open(context, c),
-              ),
+            return NeuBox(
+              padding: const EdgeInsets.all(16),
+              semanticLabel: c['courseTitle'] as String?,
+              onTap: revoked ? null : () => _open(context, c),
+              child: Row(children: [
+                NeuBox(
+                  depth: NeuDepth.pressed,
+                  radius: 14,
+                  padding: const EdgeInsets.all(12),
+                  child: Icon(Icons.workspace_premium_outlined, color: revoked ? AppColors.error : AppColors.primaryText),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(c['courseTitle'] as String? ?? '', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
+                    const SizedBox(height: 4),
+                    Text('${c['certificateNo']} · issued ${dayLabel(c['issueDate'] as String? ?? '')}',
+                        style: const TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
+                    if (revoked) ...[
+                      const SizedBox(height: 6),
+                      const NeuLabel('Revoked', color: AppColors.error),
+                      if (c['revokedReason'] != null)
+                        Text('${c['revokedReason']}', style: const TextStyle(fontSize: 13, color: AppColors.error)),
+                    ],
+                  ]),
+                ),
+                if (!revoked) const Icon(Icons.download_outlined, color: AppColors.onSurfaceVariant),
+              ]),
             );
           },
         ),
