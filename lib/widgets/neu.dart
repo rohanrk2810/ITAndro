@@ -243,3 +243,44 @@ class NeuLabel extends StatelessWidget {
   Widget build(BuildContext context) =>
       Text(text.toUpperCase(), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, letterSpacing: 0.5, color: color));
 }
+
+/// A pressed track with one raised segment for the selected choice, used as tabs.
+class NeuSegmented extends StatelessWidget {
+  const NeuSegmented({super.key, required this.labels, required this.selected, required this.onChanged});
+
+  final List<String> labels;
+  final int selected;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return NeuBox(
+      depth: NeuDepth.pressed,
+      radius: 24,
+      padding: const EdgeInsets.all(4),
+      child: Row(children: [
+        for (var i = 0; i < labels.length; i++)
+          Expanded(
+            child: NeuBox(
+              depth: selected == i ? NeuDepth.raised : NeuDepth.flat,
+              radius: 20,
+              distance: 3,
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              semanticLabel: labels[i],
+              onTap: () => onChanged(i),
+              child: Center(
+                child: Text(labels[i],
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: selected == i ? AppColors.primaryText : AppColors.onSurfaceVariant,
+                    )),
+              ),
+            ),
+          ),
+      ]),
+    );
+  }
+}

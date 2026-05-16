@@ -46,32 +46,7 @@ class _TestsAndAssignmentsState extends State<_TestsAndAssignments> {
     return Column(children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-        child: NeuBox(
-          depth: NeuDepth.pressed,
-          radius: 24,
-          padding: const EdgeInsets.all(4),
-          child: Row(children: [
-            for (final (i, label) in const [(0, 'Tests'), (1, 'Assignments')])
-              Expanded(
-                child: NeuBox(
-                  depth: _tab == i ? NeuDepth.raised : NeuDepth.flat,
-                  radius: 20,
-                  distance: 3,
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  semanticLabel: label,
-                  onTap: () => setState(() => _tab = i),
-                  child: Center(
-                    child: Text(label,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                          color: _tab == i ? AppColors.primaryText : AppColors.onSurfaceVariant,
-                        )),
-                  ),
-                ),
-              ),
-          ]),
-        ),
+        child: NeuSegmented(labels: const ['Tests', 'Assignments'], selected: _tab, onChanged: (i) => setState(() => _tab = i)),
       ),
       Expanded(child: IndexedStack(index: _tab, children: const [_TestsTab(), _AssignmentsTab()])),
     ]);
