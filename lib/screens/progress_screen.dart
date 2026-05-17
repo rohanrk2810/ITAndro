@@ -2,20 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../auth/auth_service.dart';
+import '../core/theme.dart';
 import '../widgets/async_list.dart';
+import '../widgets/neu.dart';
 
-Color _bandColor(BuildContext context, String? band) {
-  switch (band) {
-    case 'GOOD':
-      return Colors.green;
-    case 'FAIR':
-      return Colors.orange;
-    case 'LOW':
-      return Theme.of(context).colorScheme.error;
-    default:
-      return Theme.of(context).colorScheme.outline;
-  }
-}
+Color _bandColor(String? band) => switch (band) {
+      'GOOD' => const Color(0xFF2E7D32),
+      'FAIR' => AppColors.primaryText,
+      'LOW' => AppColors.error,
+      _ => AppColors.onSurfaceVariant,
+    };
+
+const _heading = TextStyle(fontSize: 17, fontWeight: FontWeight.w600);
+const _muted = TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant);
 
 /// The signed-in student's own report: indicators, per-course progress, attendance and what to do next.
 class ProgressScreen extends StatelessWidget {
@@ -27,96 +26,145 @@ class ProgressScreen extends StatelessWidget {
     return AsyncBody<Map<String, dynamic>>(
       load: () async => (await api.get('/api/reports/me/progress')).data as Map<String, dynamic>,
       builder: (context, r, reload) {
-        final indicators = (r['indicators'] as List?) ?? const [];
-        final courses = (r['courses'] as List?) ?? const [];
-        final suggestions = (r['suggestions'] as List?) ?? const [];
+        final indicators = ((r['indicators'] as List?) ?? const []).cast<Map<String, dynamic>>();
+        final courses = ((r['courses'] as List?) ?? const []).cast<Map<String, dynamic>>();
+        final suggestions = ((r['suggestions'] as List?) ?? const []).cast<Map<String, dynamic>>();
         final att = r['attendance'] as Map<String, dynamic>?;
         final unavailable = (r['unavailable'] as List?) ?? const [];
-        final text = Theme.of(context).textTheme;
 
         return RefreshIndicator(
           onRefresh: reload,
           child: ListView(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
             children: [
-              if (unavailable.isNotEmpty)
-                Card(
-                  color: Theme.of(context).colorScheme.errorContainer,
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Text('Could not load just now: ${unavailable.join(', ')}. Pull down to retry.'),
-                  ),
+              if (unavailable.isNotEmpty) ...[
+                NeuBox(
+                  depth: NeuDepth.pressed,
+                  child: Text('Could not load just now: ${unavailable.join(', ')}. Pull down to retry.',
+                      style: const TextStyle(fontSize: 13, color: AppColors.error)),
                 ),
+                const SizedBox(height: 20),
+              ],
               if (indicators.isNotEmpty) ...[
-                Text('Overview', style: text.titleMedium),
-                const SizedBox(height: 8),
+                const Text('Overview', style: _heading),
+                const SizedBox(height: 14),
                 GridView.count(
                   crossAxisCount: 2,
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 8,
-                  crossAxisSpacing: 8,
-                  childAspectRatio: 1.35,
+                  mainAxisSpacing: 18,
+                  crossAxisSpacing: 18,
+                  childAspectRatio: 1.3,
+                  padding: const EdgeInsets.all(4),
                   children: [
-                    for (final i in indicators.cast<Map<String, dynamic>>())
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-                            Text(i['percent'] == null ? 'No data' : '${(i['percent'] as num).round()}%',
-                                style: text.headlineSmall?.copyWith(fontWeight: FontWeight.bold, color: _bandColor(context, i['band'] as String?))),
-                            Text(i['label'] as String? ?? '', maxLines: 2, overflow: TextOverflow.ellipsis),
-                          ]),
-                        ),
+                    for (final i in indicators)
+                      NeuBox(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+                          Text(i['percent'] == null ? '—' : '${(i['percent'] as num).round()}%',
+                              style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: _bandColor(i['band'] as String?))),
+                          const SizedBox(height: 4),
+                          Text(i['label'] as String? ?? '', maxLines: 2, overflow: TextOverflow.ellipsis, style: _muted),
+                        ]),
                       ),
                   ],
                 ),
               ],
+              if (att != null) ...[
+                const SizedBox(height: 24),
+                const Text('Attendance', style: _heading),
+                const SizedBox(height: 14),
+                NeuBox(
+                  padding: const EdgeInsets.all(18),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(att['percent'] == null ? 'No classes counted yet' : '${(att['percent'] as num).round()}% attended',
+                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+                    if (att['percent'] != null) ...[
+                      const SizedBox(height: 12),
+                      NeuProgress(value: ((att['percent'] as num) / 100).clamp(0, 1).toDouble()),
+                    ],
+                    const SizedBox(height: 12),
+                    Text('Attended ${att['attended']} of ${att['counted']} · absent ${att['absent']} · excused ${att['excused']}', style: _muted),
+                  ]),
+                ),
+              ],
               if (suggestions.isNotEmpty) ...[
-                const SizedBox(height: 16),
-                Text('What to do next', style: text.titleMedium),
-                for (final s in suggestions.cast<Map<String, dynamic>>())
-                  Card(
-                    child: ListTile(
-                      leading: const Icon(Icons.lightbulb_outline),
-                      title: Text(s['title'] as String? ?? ''),
-                      subtitle: Text(s['detail'] as String? ?? ''),
-                    ),
+                const SizedBox(height: 24),
+                const Text('What to do next', style: _heading),
+                for (final s in suggestions) ...[
+                  const SizedBox(height: 14),
+                  NeuBox(
+                    padding: const EdgeInsets.all(14),
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const Icon(Icons.lightbulb_outline, color: AppColors.primaryText),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(s['title'] as String? ?? '', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
+                          if (s['detail'] != null) ...[const SizedBox(height: 3), Text(s['detail'] as String, style: _muted)],
+                        ]),
+                      ),
+                    ]),
                   ),
+                ],
               ],
               if (courses.isNotEmpty) ...[
-                const SizedBox(height: 16),
-                Text('Courses', style: text.titleMedium),
-                for (final c in courses.cast<Map<String, dynamic>>())
-                  Card(
-                    child: ExpansionTile(
-                      title: Text(c['courseTitle'] as String? ?? 'Course #${c['courseId']}'),
-                      subtitle: Text('${c['completedLessons']} of ${c['totalLessons']} lessons · ${((c['progressPercent'] as num?) ?? 0).round()}%'),
-                      children: [
-                        for (final m in (c['modules'] as List? ?? const []).cast<Map<String, dynamic>>())
-                          ListTile(
-                            dense: true,
-                            title: Text(m['title'] as String? ?? ''),
-                            trailing: Text('${m['completed']}/${m['lessons']}'),
-                          ),
-                      ],
-                    ),
-                  ),
-              ],
-              if (att != null) ...[
-                const SizedBox(height: 16),
-                Text('Attendance', style: text.titleMedium),
-                Card(
-                  child: ListTile(
-                    title: Text(att['percent'] == null ? 'No classes counted yet' : '${(att['percent'] as num).round()}% attendance'),
-                    subtitle: Text('Attended ${att['attended']} of ${att['counted']} · absent ${att['absent']} · excused ${att['excused']}'),
-                  ),
-                ),
+                const SizedBox(height: 24),
+                const Text('Courses', style: _heading),
+                for (final c in courses) ...[const SizedBox(height: 14), _CourseProgress(c)],
               ],
             ],
           ),
         );
       },
+    );
+  }
+}
+
+class _CourseProgress extends StatefulWidget {
+  const _CourseProgress(this.c);
+
+  final Map<String, dynamic> c;
+
+  @override
+  State<_CourseProgress> createState() => _CourseProgressState();
+}
+
+class _CourseProgressState extends State<_CourseProgress> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.c;
+    final pct = ((c['progressPercent'] as num?) ?? 0).toDouble();
+    final modules = (c['modules'] as List? ?? const []).cast<Map<String, dynamic>>();
+    return NeuBox(
+      padding: const EdgeInsets.all(16),
+      semanticLabel: c['courseTitle'] as String?,
+      onTap: modules.isEmpty ? null : () => setState(() => _open = !_open),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(
+            child: Text(c['courseTitle'] as String? ?? 'Course #${c['courseId']}',
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
+          ),
+          Text('${pct.round()}%', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.primaryText)),
+          if (modules.isNotEmpty) Icon(_open ? Icons.expand_less : Icons.expand_more, color: AppColors.onSurfaceVariant),
+        ]),
+        const SizedBox(height: 10),
+        NeuProgress(value: (pct / 100).clamp(0, 1)),
+        const SizedBox(height: 8),
+        Text('${c['completedLessons']} of ${c['totalLessons']} lessons', style: _muted),
+        if (_open)
+          for (final m in modules)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Row(children: [
+                Expanded(child: Text(m['title'] as String? ?? '', style: const TextStyle(fontSize: 14))),
+                Text('${m['completed']}/${m['lessons']}', style: _muted),
+              ]),
+            ),
+      ]),
     );
   }
 }
