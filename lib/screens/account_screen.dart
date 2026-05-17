@@ -8,6 +8,7 @@ import '../core/theme.dart';
 import '../widgets/async_list.dart';
 import '../widgets/neu.dart';
 import 'certificates_screen.dart';
+import 'course_requests_screen.dart';
 import 'files_screen.dart';
 import 'finance_screen.dart';
 import 'id_cards_screen.dart';
@@ -54,6 +55,7 @@ class AccountScreen extends StatelessWidget {
         if (student)
           _Group(rows: [
             _Row(Icons.event_available_outlined, 'Attendance and progress', () => _push(context, 'My progress', const ProgressScreen())),
+            _Row(Icons.playlist_add_outlined, 'Course requests', () => _push(context, 'Course requests', const MyCourseRequestsScreen())),
             _Row(Icons.payments_outlined, 'Fees and receipts', () => _push(context, 'Fees', const FinanceScreen())),
             _Row(Icons.workspace_premium_outlined, 'Certificates', () => _push(context, 'Certificates', const CertificatesScreen())),
             _Row(Icons.badge_outlined, 'ID card', () => _push(context, 'ID card', const IdCardsScreen())),
