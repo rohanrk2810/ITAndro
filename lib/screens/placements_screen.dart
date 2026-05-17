@@ -3,7 +3,10 @@ import 'package:provider/provider.dart';
 
 import '../auth/auth_service.dart';
 import '../core/api_client.dart';
+import '../core/format.dart';
+import '../core/theme.dart';
 import '../widgets/async_list.dart';
+import '../widgets/neu.dart';
 
 /// Students: open jobs and their own applications. Companies, jobs and stages are run from the web app.
 class PlacementsScreen extends StatelessWidget {
@@ -16,15 +19,45 @@ class PlacementsScreen extends StatelessWidget {
         child: Padding(padding: EdgeInsets.all(24), child: Text('The placement desk is available on the web app.', textAlign: TextAlign.center)),
       );
     }
-    return const DefaultTabController(
-      length: 2,
-      child: Column(children: [
-        TabBar(tabs: [Tab(text: 'Jobs'), Tab(text: 'My applications')]),
-        Expanded(child: TabBarView(children: [_JobsTab(), _ApplicationsTab()])),
-      ]),
-    );
+    return const _JobsAndApplications();
   }
 }
+
+class _JobsAndApplications extends StatefulWidget {
+  const _JobsAndApplications();
+
+  @override
+  State<_JobsAndApplications> createState() => _JobsAndApplicationsState();
+}
+
+class _JobsAndApplicationsState extends State<_JobsAndApplications> {
+  int _tab = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+        child: NeuSegmented(labels: const ['Jobs', 'My applications'], selected: _tab, onChanged: (i) => setState(() => _tab = i)),
+      ),
+      Expanded(child: IndexedStack(index: _tab, children: const [_JobsTab(), _ApplicationsTab()])),
+    ]);
+  }
+}
+
+const _muted = TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant);
+
+String _stage(String s) {
+  if (s.isEmpty) return s;
+  final w = s.replaceAll('_', ' ').toLowerCase();
+  return w[0].toUpperCase() + w.substring(1);
+}
+
+Color _stageColor(String s) => switch (s) {
+      'SELECTED' => const Color(0xFF2E7D32),
+      'REJECTED' || 'WITHDRAWN' => AppColors.error,
+      _ => AppColors.primaryText,
+    };
 
 class _JobsTab extends StatefulWidget {
   const _JobsTab();
@@ -74,37 +107,48 @@ class _JobsTabState extends State<_JobsTab> {
       builder: (context, jobs, reload) => RefreshIndicator(
         onRefresh: reload,
         child: ListView.separated(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
           itemCount: jobs.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 8),
+          separatorBuilder: (_, __) => const SizedBox(height: 18),
           itemBuilder: (context, i) {
             final j = jobs[i] as Map<String, dynamic>;
             final applied = j['myApplicationStage'] != null;
             final eligible = j['eligible'] != false;
             final reasons = (j['ineligibleReasons'] as List?)?.cast<String>() ?? const [];
-            return Card(
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(j['title'] as String? ?? '', style: Theme.of(context).textTheme.titleMedium),
-                  Text('${j['companyName']} · ${j['jobType']}${j['location'] != null ? ' · ${j['location']}' : ''}'),
-                  if (j['packageOffered'] != null) Text('Package: ${j['packageOffered']}'),
-                  if (j['applicationDeadline'] != null) Text('Apply by ${j['applicationDeadline']}'),
-                  if (j['description'] != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(j['description'] as String, maxLines: 4, overflow: TextOverflow.ellipsis)),
-                  if (!eligible && reasons.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Text('Not eligible: ${reasons.join('; ')}', style: TextStyle(color: Theme.of(context).colorScheme.error)),
-                    ),
+            return NeuBox(
+              padding: const EdgeInsets.all(18),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(j['title'] as String? ?? '', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w500)),
+                const SizedBox(height: 4),
+                Text('${j['companyName']} · ${j['jobType']}${j['location'] != null ? ' · ${j['location']}' : ''}', style: _muted),
+                if (j['packageOffered'] != null || j['applicationDeadline'] != null) ...[
+                  const SizedBox(height: 10),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    if (j['packageOffered'] != null) NeuLabel('${j['packageOffered']}', color: const Color(0xFF2E7D32)),
+                    if (j['applicationDeadline'] != null) NeuLabel('Apply by ${dayLabel(j['applicationDeadline'] as String)}'),
+                  ]),
+                ],
+                if (j['description'] != null) ...[
+                  const SizedBox(height: 10),
+                  Text(j['description'] as String, maxLines: 4, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, height: 1.4)),
+                ],
+                if (!eligible && reasons.isNotEmpty) ...[
                   const SizedBox(height: 8),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: applied
-                        ? Chip(label: Text('Applied · ${j['myApplicationStage']}'))
-                        : FilledButton(onPressed: eligible ? () => _apply(j) : null, child: const Text('Apply')),
-                  ),
-                ]),
-              ),
+                  Text('Not eligible: ${reasons.join('; ')}', style: const TextStyle(fontSize: 13, color: AppColors.error)),
+                ],
+                const SizedBox(height: 16),
+                applied
+                    ? NeuBox(
+                        depth: NeuDepth.pressed,
+                        radius: 14,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: Center(
+                          child: Text('Applied · ${_stage('${j['myApplicationStage']}')}',
+                              style: const TextStyle(fontWeight: FontWeight.w500, color: AppColors.primaryText)),
+                        ),
+                      )
+                    : NeuButton(primary: true, label: 'Apply', onPressed: eligible ? () => _apply(j) : null),
+              ]),
             );
           },
         ),
@@ -157,23 +201,41 @@ class _ApplicationsTabState extends State<_ApplicationsTab> {
       builder: (context, apps, reload) => RefreshIndicator(
         onRefresh: reload,
         child: ListView.separated(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
           itemCount: apps.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 8),
+          separatorBuilder: (_, __) => const SizedBox(height: 18),
           itemBuilder: (context, i) {
             final a = apps[i] as Map<String, dynamic>;
             final stage = a['stage'] as String? ?? '';
             final open = stage != 'SELECTED' && stage != 'REJECTED' && stage != 'WITHDRAWN';
-            return Card(
-              child: ListTile(
-                title: Text(a['jobTitle'] as String? ?? ''),
-                subtitle: Text('${a['companyName']} · applied ${(a['appliedAt'] as String? ?? '').split('T').first}${a['nextInterviewAt'] != null ? '\nInterview: ${a['nextInterviewAt']}' : ''}${a['offerDetails'] != null ? '\nOffer: ${a['offerDetails']}' : ''}'),
-                isThreeLine: a['nextInterviewAt'] != null || a['offerDetails'] != null,
-                trailing: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Text(stage, style: const TextStyle(fontWeight: FontWeight.w600)),
-                  if (open) GestureDetector(onTap: () => _withdraw(a), child: Text('Withdraw', style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 12))),
+            return NeuBox(
+              padding: const EdgeInsets.all(16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Expanded(child: Text(a['jobTitle'] as String? ?? '', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500))),
+                  NeuLabel(_stage(stage), color: _stageColor(stage)),
                 ]),
-              ),
+                const SizedBox(height: 4),
+                Text('${a['companyName']} · applied ${timeAgo(a['appliedAt'] as String?)}', style: _muted),
+                if (a['nextInterviewAt'] != null) ...[
+                  const SizedBox(height: 6),
+                  Text('Interview: ${(a['nextInterviewAt'] as String).replaceFirst('T', ' ').split('.').first}',
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: AppColors.primaryText)),
+                ],
+                if (a['offerDetails'] != null) ...[
+                  const SizedBox(height: 6),
+                  Text('Offer: ${a['offerDetails']}', style: const TextStyle(fontSize: 14, color: Color(0xFF2E7D32))),
+                ],
+                if (open)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: () => _withdraw(a),
+                      style: TextButton.styleFrom(foregroundColor: AppColors.error),
+                      child: const Text('Withdraw'),
+                    ),
+                  ),
+              ]),
             );
           },
         ),
