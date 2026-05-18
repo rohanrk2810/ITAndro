@@ -5,6 +5,7 @@ import '../auth/auth_service.dart';
 import '../core/theme.dart';
 import '../widgets/async_list.dart';
 import '../widgets/neu.dart';
+import 'course_requests_screen.dart';
 import 'lesson_screen.dart';
 
 /// My courses: a student's enrolled courses with progress; staff see the course catalogue.
@@ -121,6 +122,13 @@ class _CoursesScreenState extends State<CoursesScreen> {
                 ),
                 const SizedBox(width: 12),
               ],
+              const Spacer(),
+              NeuIconButton(
+                icon: Icons.explore_outlined,
+                tooltip: 'Browse all courses',
+                size: 40,
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CourseCatalogScreen())),
+              ),
             ]),
           ],
         ]),
@@ -129,7 +137,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
         child: AsyncBody<List<Map<String, dynamic>>>(
           load: () => _load(auth),
           isEmpty: (items) => items.isEmpty,
-          emptyText: student ? 'You are not enrolled in a course yet.' : 'No courses.',
+          emptyText: student ? 'You are not enrolled in a course yet. Tap the compass to browse courses and ask to join.' : 'No courses.',
           builder: (context, all, reload) {
             final items = all.where(_keep).toList();
             return RefreshIndicator(
@@ -228,7 +236,9 @@ class CourseDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final api = context.read<AuthService>().api.dio;
+    final auth = context.read<AuthService>();
+    final api = auth.api.dio;
+    final student = auth.user!.role == 'STUDENT';
     return Scaffold(
       appBar: AppBar(title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis)),
       body: AsyncBody<Map<String, dynamic>>(
@@ -273,6 +283,10 @@ class CourseDetailScreen extends StatelessWidget {
                       const SizedBox(height: 6),
                       Text('${progress['completedLessons']} of ${progress['totalLessons']} lessons done · ${pct.round()}%',
                           style: const TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
+                    ],
+                    if (student && d['enrolled'] == false) ...[
+                      const SizedBox(height: 20),
+                      RequestToJoin(course: course),
                     ],
                     if (next != null) ...[
                       const SizedBox(height: 16),
