@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_background/flutter_background.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart' as rtc;
 import 'package:livekit_client/livekit_client.dart';
 import 'package:provider/provider.dart';
@@ -28,6 +29,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
 
   bool get _canMic => widget.join['canMic'] == true;
   bool get _canCamera => widget.join['canCamera'] == true;
+  bool get _canShare => widget.join['canScreenShare'] == true;
 
   /// The class trainer or staff: they get the people panel and End class.
   bool get _host => widget.join['roomAdmin'] == true;
@@ -76,6 +78,44 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
     if (local == null) return;
     await local.setCameraEnabled(!local.isCameraEnabled());
     if (mounted) setState(() {});
+  }
+
+  /// Android shares the screen only from a foreground service, so that starts first and stops after.
+  Future<void> _toggleShare() async {
+    final local = _room.localParticipant;
+    if (local == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    if (local.isScreenShareEnabled()) {
+      await local.setScreenShareEnabled(false);
+      await _stopBackground();
+      if (mounted) setState(() {});
+      return;
+    }
+    try {
+      if (!await rtc.Helper.requestCapturePermission()) return;
+      final ready = await FlutterBackground.initialize(
+        androidConfig: const FlutterBackgroundAndroidConfig(
+          notificationTitle: 'SarasVidya',
+          notificationText: 'Sharing your screen with the class',
+          notificationImportance: AndroidNotificationImportance.normal,
+          notificationIcon: AndroidResource(name: 'ic_launcher', defType: 'mipmap'),
+        ),
+      );
+      if (ready && !FlutterBackground.isBackgroundExecutionEnabled) await FlutterBackground.enableBackgroundExecution();
+      await local.setScreenShareEnabled(true);
+    } catch (e) {
+      await _stopBackground();
+      messenger.showSnackBar(const SnackBar(content: Text('Could not share the screen.')));
+    }
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _stopBackground() async {
+    try {
+      if (FlutterBackground.isBackgroundExecutionEnabled) await FlutterBackground.disableBackgroundExecution();
+    } catch (_) {
+      // Nothing was running.
+    }
   }
 
   Future<void> _leave() async {
@@ -152,6 +192,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
   @override
   void dispose() {
     _events.dispose();
+    _stopBackground();
     _room.disconnect();
     _room.dispose();
     super.dispose();
@@ -266,6 +307,13 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
                     on: local?.isCameraEnabled() == true,
                     onPressed: _canCamera && !_connecting ? _toggleCamera : null,
                   ),
+                  if (_canShare)
+                    _ControlButton(
+                      icon: local?.isScreenShareEnabled() == true ? Icons.stop_screen_share : Icons.screen_share_outlined,
+                      label: local?.isScreenShareEnabled() == true ? 'Stop share' : 'Share',
+                      on: local?.isScreenShareEnabled() == true,
+                      onPressed: _connecting ? null : _toggleShare,
+                    ),
                   if (_host) _ControlButton(icon: Icons.people_outline, label: 'People', onPressed: _connecting ? null : _openPeople),
                   _ControlButton(icon: Icons.call_end, label: _host ? 'Leave / End' : 'Leave', danger: true, onPressed: _onLeavePressed),
                 ]),
