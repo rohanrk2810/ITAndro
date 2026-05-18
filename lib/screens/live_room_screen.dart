@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart' as rtc;
 import 'package:livekit_client/livekit_client.dart';
+import 'package:provider/provider.dart';
+
+import '../auth/auth_service.dart';
+import '../core/api_client.dart';
+import 'live_host_panel.dart';
 
 /// In the class: everyone's video, plus mic and camera switches the server allowed for this person.
 class LiveRoomScreen extends StatefulWidget {
@@ -23,6 +28,10 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
 
   bool get _canMic => widget.join['canMic'] == true;
   bool get _canCamera => widget.join['canCamera'] == true;
+
+  /// The class trainer or staff: they get the people panel and End class.
+  bool get _host => widget.join['roomAdmin'] == true;
+  int get _liveSessionId => (widget.join['liveSessionId'] as num).toInt();
 
   @override
   void initState() {
@@ -74,6 +83,70 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
     _leaving = true;
     await _room.disconnect();
     navigator.pop();
+  }
+
+  void _openPeople() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => LiveHostPanel(api: context.read<AuthService>().api.dio, liveSessionId: _liveSessionId),
+    );
+  }
+
+  /// Ends the class for everyone: the server closes the room, which disconnects every student.
+  Future<void> _endClass() async {
+    final api = context.read<AuthService>().api.dio;
+    final messenger = ScaffoldMessenger.of(context);
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('End the class for everyone?'),
+        content: const Text('Every student is taken out of the room and attendance is worked out.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFBA1A1A)),
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('End class'),
+          ),
+        ],
+      ),
+    );
+    if (sure != true) return;
+    try {
+      await api.post('/api/liveclass/sessions/$_liveSessionId/end');
+      await _leave();
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(apiErrorMessage(e, 'Could not end the class.'))));
+    }
+  }
+
+  /// Leave quietly, or for a host: leave and keep the class going, or end it for everyone.
+  Future<void> _onLeavePressed() async {
+    if (!_host) return _leave();
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (c) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+            leading: const Icon(Icons.logout),
+            title: const Text('Leave'),
+            subtitle: const Text('The class keeps running; you can join again.'),
+            onTap: () => Navigator.pop(c, 'leave'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.stop_circle_outlined, color: Color(0xFFBA1A1A)),
+            title: const Text('End class for everyone', style: TextStyle(color: Color(0xFFBA1A1A))),
+            onTap: () => Navigator.pop(c, 'end'),
+          ),
+          const SizedBox(height: 8),
+        ]),
+      ),
+    );
+    if (choice == 'leave') await _leave();
+    if (choice == 'end') await _endClass();
   }
 
   @override
@@ -193,7 +266,8 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
                     on: local?.isCameraEnabled() == true,
                     onPressed: _canCamera && !_connecting ? _toggleCamera : null,
                   ),
-                  _ControlButton(icon: Icons.call_end, label: 'Leave', danger: true, onPressed: _leave),
+                  if (_host) _ControlButton(icon: Icons.people_outline, label: 'People', onPressed: _connecting ? null : _openPeople),
+                  _ControlButton(icon: Icons.call_end, label: _host ? 'Leave / End' : 'Leave', danger: true, onPressed: _onLeavePressed),
                 ]),
               ),
             ),
