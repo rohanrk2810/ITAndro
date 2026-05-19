@@ -28,7 +28,7 @@ class DashboardScreen extends StatelessWidget {
     return Column(children: [
       _Greeting(name: auth.user!.fullName),
       Expanded(
-        child: auth.user!.role == 'STUDENT' ? _StudentDashboard(auth: auth, onOpenTab: onOpenTab) : _StaffDashboard(auth: auth),
+        child: auth.user!.role == 'STUDENT' ? _StudentDashboard(auth: auth, onOpenTab: onOpenTab) : _StaffDashboard(auth: auth, onOpenTab: onOpenTab),
       ),
     ]);
   }
@@ -204,10 +204,13 @@ class _StudentDashboard extends StatelessWidget {
 }
 
 class _NextClassCard extends StatelessWidget {
-  const _NextClassCard({required this.session, required this.onSeeAll});
+  const _NextClassCard({required this.session, required this.onSeeAll, this.host = false});
 
   final Map<String, dynamic>? session;
   final VoidCallback onSeeAll;
+
+  /// The trainer's own class: they start it rather than join it.
+  final bool host;
 
   @override
   Widget build(BuildContext context) {
@@ -241,7 +244,7 @@ class _NextClassCard extends StatelessWidget {
                   primary: !live,
                   danger: live,
                   icon: Icons.videocam_outlined,
-                  label: live ? 'Join now' : 'Join class',
+                  label: host ? (live ? 'Back to class' : 'Start class') : (live ? 'Join now' : 'Join class'),
                   onPressed: () => joinLiveClass(context, s),
                 )
               : NeuButton(label: 'See schedule', onPressed: onSeeAll),
@@ -343,10 +346,22 @@ class _NewsRow extends StatelessWidget {
   }
 }
 
+/// What the trainer or staff home shows; each part loads on its own.
+class _StaffHome {
+  Map<String, dynamic>? nextClass;
+  int classesToday = 0;
+  int? batches;
+  int? students;
+  Map<String, dynamic>? summary;
+  List<Map<String, dynamic>> news = const [];
+}
+
+/// Trainers and staff: the next class to start, their batches and students, and the institute summary if they may see it.
 class _StaffDashboard extends StatelessWidget {
-  const _StaffDashboard({required this.auth});
+  const _StaffDashboard({required this.auth, required this.onOpenTab});
 
   final AuthService auth;
+  final void Function(int tab) onOpenTab;
 
   static const _tiles = <(String, String)>[
     ('studentsAdmittedTotal', 'Students admitted'),
@@ -357,29 +372,114 @@ class _StaffDashboard extends StatelessWidget {
     ('placementsSelectedTotal', 'Placements'),
   ];
 
+  Future<_StaffHome> _load() async {
+    final api = auth.api.dio;
+    final home = _StaffHome();
+    Future<void> part(Future<void> Function() f) async {
+      try {
+        await f();
+      } catch (_) {
+        // Leave this part empty; the rest of the home still shows.
+      }
+    }
+
+    await Future.wait([
+      part(() async {
+        final list = ((await api.get('/api/liveclass/upcoming')).data as List).cast<Map<String, dynamic>>();
+        if (list.isNotEmpty) home.nextClass = list.firstWhere((s) => s['status'] == 'LIVE', orElse: () => list.first);
+        home.classesToday = list.where((s) => dayLabel(s['sessionDate'] as String?) == 'Today').length;
+      }),
+      part(() async {
+        final res = await api.get('/api/batches', queryParameters: {'page': 0, 'size': 100});
+        final batches = (res.data['content'] as List).cast<Map<String, dynamic>>().where((b) => b['status'] != 'COMPLETED' && b['status'] != 'CANCELLED');
+        home.batches = batches.length;
+        home.students = batches.fold<int>(0, (sum, b) => sum + ((b['enrolledCount'] as num?) ?? 0).toInt());
+      }),
+      part(() async {
+        // Only some roles may read the institute summary; for the rest this part stays empty.
+        home.summary = (await api.get('/api/dashboard/summary')).data as Map<String, dynamic>;
+      }),
+      part(() async {
+        final res = await api.get('/api/announcements', queryParameters: {'page': 0, 'size': 5});
+        home.news = (res.data['content'] as List).cast<Map<String, dynamic>>().where((a) => a['withdrawn'] != true).take(2).toList();
+      }),
+    ]);
+    return home;
+  }
+
   @override
   Widget build(BuildContext context) {
-    return AsyncBody<Map<String, dynamic>>(
-      load: () async => (await auth.api.dio.get('/api/dashboard/summary')).data as Map<String, dynamic>,
-      builder: (context, s, reload) => RefreshIndicator(
+    return AsyncBody<_StaffHome>(
+      load: _load,
+      builder: (context, h, reload) => RefreshIndicator(
         onRefresh: reload,
-        child: GridView.count(
-          padding: const EdgeInsets.all(20),
-          crossAxisCount: 2,
-          mainAxisSpacing: 16,
-          crossAxisSpacing: 16,
-          childAspectRatio: 1.5,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
           children: [
-            for (final (key, label) in _tiles)
-              NeuBox(
-                radius: 16,
-                padding: const EdgeInsets.all(14),
-                child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('${s[key] ?? 0}', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w500)),
-                  const SizedBox(height: 4),
-                  Text(label, style: const TextStyle(color: AppColors.onSurfaceVariant)),
-                ]),
+            _NextClassCard(session: h.nextClass, host: true, onSeeAll: () => onOpenTab(HomeTab.live)),
+            const SizedBox(height: 20),
+            Row(children: [
+              _StatTile(value: '${h.classesToday}', label: 'Classes today', onTap: () => onOpenTab(HomeTab.live)),
+              const SizedBox(width: 14),
+              _StatTile(value: h.batches?.toString() ?? '–', label: 'Batches', onTap: () => onOpenTab(HomeTab.batches)),
+              const SizedBox(width: 14),
+              _StatTile(value: h.students?.toString() ?? '–', label: 'Students', onTap: () => onOpenTab(HomeTab.batches)),
+            ]),
+            if (h.summary != null) ...[
+              const SizedBox(height: 24),
+              const Text('Institute', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
+              const SizedBox(height: 12),
+              GridView.count(
+                crossAxisCount: 2,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                mainAxisSpacing: 16,
+                crossAxisSpacing: 16,
+                childAspectRatio: 1.6,
+                padding: const EdgeInsets.all(2),
+                children: [
+                  for (final (key, label) in _tiles)
+                    NeuBox(
+                      radius: 16,
+                      padding: const EdgeInsets.all(14),
+                      child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            key == 'revenueCollectedTotal' && h.summary![key] is num ? formatRupees(h.summary![key] as num) : '${h.summary![key] ?? 0}',
+                            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w500),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(label, style: const TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
+                      ]),
+                    ),
+                ],
               ),
+            ],
+            const SizedBox(height: 20),
+            Row(children: [
+              const Expanded(child: Text('Announcements', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500))),
+              TextButton(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => Scaffold(appBar: AppBar(title: const Text('Announcements')), body: const AnnouncementsScreen()),
+                )),
+                child: const Text('See all'),
+              ),
+            ]),
+            NeuBox(
+              depth: NeuDepth.pressed,
+              radius: 16,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              child: Column(children: [
+                if (h.news.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: Text('No announcements.', style: TextStyle(color: AppColors.onSurfaceVariant)),
+                  ),
+                for (final a in h.news) _NewsRow(item: a),
+              ]),
+            ),
           ],
         ),
       ),
