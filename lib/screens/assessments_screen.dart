@@ -8,12 +8,11 @@ import '../core/api_client.dart';
 import '../core/downloads.dart';
 import '../core/format.dart';
 import '../core/theme.dart';
-import '../core/secure_test.dart';
 import '../widgets/async_list.dart';
 import '../widgets/neu.dart';
-import 'quiz_attempt_screen.dart';
+import 'quiz_result_view.dart';
 
-/// Students: tests and assignments. Setting and marking work stays on the web app.
+/// Students: tests (list and own results only; tests are taken on a computer) and assignments. Setting and marking stay on the web app.
 class AssessmentsScreen extends StatelessWidget {
   const AssessmentsScreen({super.key});
 
@@ -61,52 +60,9 @@ class _TestsTab extends StatefulWidget {
 }
 
 class _TestsTabState extends State<_TestsTab> {
-  Key _refresh = UniqueKey();
+  final Key _refresh = UniqueKey();
 
   /// Camera and microphone checks need the desktop app. A secure test without them can be taken on Android.
-  bool _needsDesktop(Map<String, dynamic> t) =>
-      t['requireCamera'] == true || t['requireMicrophone'] == true || (t['secureMode'] == true && !SecureTest.supported);
-
-  Future<bool> _acceptRules(Map<String, dynamic> t) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('Secure test'),
-        content: Text(
-          'While you take this test:\n'
-          '• The app is pinned to the screen. Android will ask you to confirm.\n'
-          '• Screenshots and screen recording are blocked.\n'
-          '• Leaving the app is recorded as a violation. After ${t['maxViolations']} violations the test ends.\n'
-          '• Copying and pasting is recorded.\n\n'
-          'Close other apps and turn on Do Not Disturb before you start.',
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('I understand, start')),
-        ],
-      ),
-    );
-    return ok == true;
-  }
-
-  Future<void> _start(Map<String, dynamic> t) async {
-    final api = context.read<AuthService>().api.dio;
-    final navigator = Navigator.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    final resuming = t['inProgressAttemptId'] != null;
-    // Starting uses up an attempt, so the rules are accepted before the request, not after.
-    if (t['secureMode'] == true && !await _acceptRules(t)) return;
-    try {
-      final res = resuming
-          ? await api.get('/api/quiz-attempts/${t['inProgressAttemptId']}')
-          : await api.post('/api/quizzes/${t['id']}/attempts');
-      await navigator.push(MaterialPageRoute(builder: (_) => QuizAttemptScreen(paper: res.data as Map<String, dynamic>)));
-      if (mounted) setState(() => _refresh = UniqueKey());
-    } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(apiErrorMessage(e, 'Could not start the test.'))));
-    }
-  }
-
   Future<void> _results(Map<String, dynamic> t) async {
     final api = context.read<AuthService>().api.dio;
     await Navigator.of(context).push(MaterialPageRoute(
@@ -152,9 +108,7 @@ class _TestsTabState extends State<_TestsTab> {
           separatorBuilder: (_, __) => const SizedBox(height: 20),
           itemBuilder: (context, i) {
             final t = tests[i] as Map<String, dynamic>;
-            final desktopOnly = _needsDesktop(t);
             final resuming = t['inProgressAttemptId'] != null;
-            final canStart = resuming || t['canStart'] == true;
             final used = t['attemptsUsed'] as num? ?? 0;
             final open = t['openNow'] == true;
             final best = t['bestPercentage'] as num?;
@@ -163,8 +117,8 @@ class _TestsTabState extends State<_TestsTab> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
                   NeuLabel(
-                    desktopOnly ? 'Desktop app only' : resuming ? 'In progress' : open ? 'Open now' : 'Not open',
-                    color: desktopOnly ? AppColors.error : open || resuming ? const Color(0xFF2E7D32) : AppColors.onSurfaceVariant,
+                    resuming ? 'In progress' : open ? 'Open now' : 'Not open',
+                    color: open || resuming ? const Color(0xFF2E7D32) : AppColors.onSurfaceVariant,
                   ),
                   if (t['secureMode'] == true) ...[
                     const SizedBox(width: 8),
@@ -186,25 +140,16 @@ class _TestsTabState extends State<_TestsTab> {
                   Text('Best ${best.toStringAsFixed(1)}%${t['passed'] == true ? ' · Passed' : ''}',
                       style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: t['passed'] == true ? const Color(0xFF2E7D32) : AppColors.onSurface)),
                 ],
-                if (desktopOnly)
+                if (open || resuming)
                   const Padding(
                     padding: EdgeInsets.only(top: 8),
-                    child: Text('This test needs the camera check of the secure desktop app.', style: TextStyle(fontSize: 13, color: AppColors.error)),
+                    child: Text('Take this test on a computer: the website or the desktop app. Tests cannot be taken on the phone.',
+                        style: TextStyle(fontSize: 13, color: AppColors.primaryText)),
                   ),
-                const SizedBox(height: 16),
-                Row(children: [
-                  if (used > 0 || resuming) ...[
-                    Expanded(child: NeuButton(label: 'Results', onPressed: () => _results(t))),
-                    const SizedBox(width: 14),
-                  ],
-                  Expanded(
-                    child: NeuButton(
-                      primary: true,
-                      label: resuming ? 'Resume' : 'Start',
-                      onPressed: desktopOnly || !canStart ? null : () => _start(t),
-                    ),
-                  ),
-                ]),
+                if (used > 0) ...[
+                  const SizedBox(height: 16),
+                  NeuButton(label: 'My results', onPressed: () => _results(t)),
+                ],
               ]),
             );
           },
