@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../auth/auth_service.dart';
+import '../core/app_lock.dart';
 import '../core/env.dart';
 import '../core/theme.dart';
 import '../widgets/async_list.dart';
@@ -38,7 +39,10 @@ class AccountScreen extends StatelessWidget {
         ],
       ),
     );
-    if (ok == true) await auth.logout();
+    if (ok == true && context.mounted) {
+      await context.read<AppLock>().clear();
+      await auth.logout();
+    }
   }
 
   @override
@@ -68,6 +72,8 @@ class AccountScreen extends StatelessWidget {
             _Row(Icons.badge_outlined, 'ID card', () => _push(context, 'ID card', const IdCardsScreen())),
             _Row(Icons.folder_outlined, 'My files', () => _push(context, 'Files', const FilesScreen())),
           ]),
+        const SizedBox(height: 24),
+        const _FingerprintSwitch(),
         const SizedBox(height: 24),
         _Group(rows: [
           _Row(Icons.notifications_outlined, 'Notifications',
@@ -169,6 +175,38 @@ class _StudentCodeState extends State<_StudentCode> {
   Widget build(BuildContext context) => _code == null
       ? const SizedBox.shrink()
       : Text('Student ID $_code', style: const TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant));
+}
+
+/// Fingerprint unlock on or off. Hidden on a phone with no fingerprint or screen lock.
+class _FingerprintSwitch extends StatelessWidget {
+  const _FingerprintSwitch();
+
+  @override
+  Widget build(BuildContext context) {
+    final lock = context.watch<AppLock>();
+    return FutureBuilder<bool>(
+      future: lock.availability,
+      builder: (context, snap) {
+        if (snap.data != true) return const SizedBox.shrink();
+        return NeuBox(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: SwitchListTile(
+            secondary: const Icon(Icons.fingerprint, color: AppColors.onSurface),
+            title: const Text('Unlock with fingerprint'),
+            subtitle: const Text('Ask for the fingerprint or phone PIN when the app opens',
+                style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
+            value: lock.enabled,
+            onChanged: (on) async {
+              final messenger = ScaffoldMessenger.of(context);
+              if (!await lock.setEnabled(on) && on) {
+                messenger.showSnackBar(const SnackBar(content: Text('Fingerprint not confirmed. Unlock stays off.')));
+              }
+            },
+          ),
+        );
+      },
+    );
+  }
 }
 
 class _Row {
