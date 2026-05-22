@@ -1,5 +1,6 @@
 package com.itilms.itilms_mobile
 
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 
-class MainActivity : FlutterActivity()
+/** A fragment activity, because the fingerprint prompt (local_auth) needs one. */
+class MainActivity : FlutterFragmentActivity()
