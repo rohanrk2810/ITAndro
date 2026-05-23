@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'auth/auth_service.dart';
+import 'core/app_lock.dart';
 import 'core/theme.dart';
 import 'screens/home_screen.dart';
+import 'screens/lock_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/password_screens.dart';
 import 'screens/splash_screen.dart';
@@ -11,7 +13,14 @@ import 'screens/splash_screen.dart';
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   final auth = AuthService()..bootstrap();
-  runApp(ChangeNotifierProvider.value(value: auth, child: const ItIlmsApp()));
+  final lock = AppLock()..load();
+  runApp(MultiProvider(
+    providers: [
+      ChangeNotifierProvider.value(value: auth),
+      ChangeNotifierProvider.value(value: lock),
+    ],
+    child: const ItIlmsApp(),
+  ));
 }
 
 class ItIlmsApp extends StatefulWidget {
@@ -21,26 +30,47 @@ class ItIlmsApp extends StatefulWidget {
   State<ItIlmsApp> createState() => _ItIlmsAppState();
 }
 
-class _ItIlmsAppState extends State<ItIlmsApp> {
+class _ItIlmsAppState extends State<ItIlmsApp> with WidgetsBindingObserver {
   /// The splash stays at least this long, so a fast sign-in check does not flicker past it.
   bool _splashDone = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     Future.delayed(const Duration(milliseconds: 1200), () {
       if (mounted) setState(() => _splashDone = true);
     });
   }
 
   @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Away a while (see [AppLock.relockAfter]) and the fingerprint is asked for again.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final lock = context.read<AppLock>();
+    if (state == AppLifecycleState.paused) lock.wentToBackground();
+    if (state == AppLifecycleState.resumed) lock.cameBack();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthService>();
+    final lock = context.watch<AppLock>();
     return MaterialApp(
       title: 'SarasVidya',
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
-      home: !auth.ready || !_splashDone
+      // The lock lies over the app rather than replacing it, so whatever was open (a payment, a lesson) is kept.
+      builder: (context, child) => Stack(children: [
+        if (child != null) child,
+        if (auth.signedIn && lock.enabled && !lock.unlocked && _splashDone) const LockScreen(),
+      ]),
+      home: !auth.ready || !lock.loaded || !_splashDone
           ? const SplashScreen()
           : !auth.signedIn
               ? const LoginScreen()
