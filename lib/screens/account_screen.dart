@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:quick_actions/quick_actions.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../auth/auth_service.dart';
@@ -41,6 +42,8 @@ class AccountScreen extends StatelessWidget {
     );
     if (ok == true && context.mounted) {
       await context.read<AppLock>().clear();
+      // The icon's shortcuts belong to this person; the next one gets their own after signing in.
+      await const QuickActions().clearShortcutItems();
       await auth.logout();
     }
   }
