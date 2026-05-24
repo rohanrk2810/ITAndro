@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:quick_actions/quick_actions.dart';
 
 import '../auth/auth_service.dart';
 import '../core/theme.dart';
@@ -9,6 +10,7 @@ import 'account_screen.dart';
 import 'assessments_screen.dart';
 import 'batches_screen.dart';
 import 'courses_screen.dart';
+import 'finance_screen.dart';
 import 'dashboard_screen.dart';
 import 'live_classes_screen.dart';
 import 'results_screen.dart';
@@ -28,6 +30,44 @@ class _HomeScreenState extends State<HomeScreen> {
   static const _staffTitles = ['Home', 'My batches', 'Live classes', 'Test results', 'Profile'];
 
   void _go(int i) => setState(() => _tab = i);
+
+  final _quickActions = const QuickActions();
+
+  @override
+  void initState() {
+    super.initState();
+    _setUpShortcuts();
+  }
+
+  /// Long-press the app icon: straight to live classes, courses or batches, and fees for a student.
+  void _setUpShortcuts() {
+    final student = context.read<AuthService>().user!.role == 'STUDENT';
+    _quickActions.initialize(_openShortcut);
+    _quickActions.setShortcutItems([
+      const ShortcutItem(type: 'live', localizedTitle: 'Live classes', icon: 'ic_shortcut_live'),
+      if (student) ...const [
+        ShortcutItem(type: 'courses', localizedTitle: 'My courses', icon: 'ic_shortcut_courses'),
+        ShortcutItem(type: 'fees', localizedTitle: 'Pay fees', icon: 'ic_shortcut_fees'),
+      ] else
+        const ShortcutItem(type: 'batches', localizedTitle: 'My batches', icon: 'ic_shortcut_batches'),
+    ]);
+  }
+
+  void _openShortcut(String type) {
+    if (!mounted) return;
+    switch (type) {
+      case 'live':
+        _go(HomeTab.live);
+      case 'courses':
+        _go(HomeTab.courses);
+      case 'batches':
+        _go(HomeTab.batches);
+      case 'fees':
+        Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => Scaffold(appBar: AppBar(title: const Text('Fees')), body: const FinanceScreen()),
+        ));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
