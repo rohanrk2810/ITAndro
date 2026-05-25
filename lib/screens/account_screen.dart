@@ -6,11 +6,13 @@ import 'package:url_launcher/url_launcher.dart';
 import '../auth/auth_service.dart';
 import '../core/app_lock.dart';
 import '../core/env.dart';
+import '../core/offline_videos.dart';
 import '../core/theme.dart';
 import '../widgets/async_list.dart';
 import '../widgets/neu.dart';
 import 'certificates_screen.dart';
 import 'course_requests_screen.dart';
+import 'downloads_screen.dart';
 import 'files_screen.dart';
 import 'finance_screen.dart';
 import 'id_cards_screen.dart';
@@ -41,7 +43,9 @@ class AccountScreen extends StatelessWidget {
       ),
     );
     if (ok == true && context.mounted) {
+      final videos = context.read<OfflineVideos>();
       await context.read<AppLock>().clear();
+      await videos.deleteAll();
       // The icon's shortcuts belong to this person; the next one gets their own after signing in.
       await const QuickActions().clearShortcutItems();
       await auth.logout();
@@ -79,6 +83,7 @@ class AccountScreen extends StatelessWidget {
         const _FingerprintSwitch(),
         const SizedBox(height: 24),
         _Group(rows: [
+          _Row(Icons.download_for_offline_outlined, 'Downloads', () => _push(context, 'Downloads', const DownloadsScreen())),
           _Row(Icons.notifications_outlined, 'Notifications',
               () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsScreen()))),
           _Row(Icons.lock_outline, 'Change password',
