@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -7,6 +9,9 @@ import '../core/env.dart';
 import 'models.dart';
 
 const _refreshKey = 'itilms.refreshToken';
+
+/// The last signed-in account, so the app still opens (downloads, lock) when the phone is offline.
+const _userKey = 'itilms.user';
 
 /// A sign-in that still needs the code emailed to [email].
 class LoginChallenge {
@@ -33,26 +38,44 @@ class AuthService extends ChangeNotifier {
   /// One in-flight refresh shared by every caller: refresh tokens rotate, and reusing one revokes the session.
   Future<String?>? _refreshing;
 
-  bool get signedIn => user != null && _accessToken != null;
+  /// Signed in, though offline there may be no access token yet: the first call online fetches one.
+  bool get signedIn => user != null;
 
-  Future<void> _apply(AuthResponse auth) async {
+  /// True when the app opened from the saved account because the server could not be reached.
+  bool offline = false;
+
+  Future<void> _apply(AuthResponse auth, [Map<String, dynamic>? userJson]) async {
     _accessToken = auth.accessToken;
     user = auth.user;
+    offline = false;
     await _storage.write(key: _refreshKey, value: auth.refreshToken);
+    if (userJson != null) await _storage.write(key: _userKey, value: jsonEncode(userJson));
     notifyListeners();
   }
 
   Future<void> _clear() async {
     _accessToken = null;
     user = null;
+    offline = false;
     await _storage.delete(key: _refreshKey);
+    await _storage.delete(key: _userKey);
     notifyListeners();
   }
 
   /// Called once at launch: a stored refresh token signs the person back in silently.
   Future<void> bootstrap() async {
     try {
-      await refreshAccessToken();
+      final token = await refreshAccessToken();
+      if (token == null && user == null && await _storage.read(key: _refreshKey) != null) {
+        // The session is still saved but the server was out of reach: open with the saved account.
+        final saved = await _storage.read(key: _userKey);
+        if (saved != null) {
+          user = AppUser.fromJson(jsonDecode(saved) as Map<String, dynamic>);
+          offline = true;
+        }
+      }
+    } catch (_) {
+      // Anything unreadable just means signing in again.
     } finally {
       ready = true;
       notifyListeners();
@@ -77,11 +100,14 @@ class AuthService extends ChangeNotifier {
     if (stored == null) return null;
     try {
       final res = await _bare.post('/api/auth/refresh', data: {'refreshToken': stored});
-      final auth = AuthResponse.fromJson(res.data as Map<String, dynamic>);
-      await _apply(auth);
+      final data = res.data as Map<String, dynamic>;
+      final auth = AuthResponse.fromJson(data);
+      await _apply(auth, data['user'] as Map<String, dynamic>?);
       return auth.accessToken;
-    } catch (_) {
-      await _clear();
+    } catch (e) {
+      // Only a refused token ends the session; no network or a server hiccup keeps it for the next try.
+      final status = e is DioException ? e.response?.statusCode : null;
+      if (e is! DioException || status == 400 || status == 401 || status == 403) await _clear();
       return null;
     }
   }
@@ -97,19 +123,21 @@ class AuthService extends ChangeNotifier {
     if (data['otpRequired'] == true) {
       return LoginChallenge(data['otpChallenge'] as String, data['otpEmail'] as String? ?? 'your email');
     }
-    await _apply(AuthResponse.fromJson(data));
+    await _apply(AuthResponse.fromJson(data), data['user'] as Map<String, dynamic>?);
     return null;
   }
 
   Future<void> verifyLoginCode(String challenge, String code) async {
     final res = await api.dio.post('/api/auth/verify-otp', data: {'challenge': challenge, 'code': code});
-    await _apply(AuthResponse.fromJson(res.data as Map<String, dynamic>));
+    final data = res.data as Map<String, dynamic>;
+    await _apply(AuthResponse.fromJson(data), data['user'] as Map<String, dynamic>?);
   }
 
   /// Re-reads the signed-in account, e.g. after the forced password change clears mustChangePassword.
   Future<void> reloadUser() async {
     final res = await api.dio.get('/api/auth/me');
     user = AppUser.fromJson(res.data as Map<String, dynamic>);
+    await _storage.write(key: _userKey, value: jsonEncode(res.data));
     notifyListeners();
   }
 
