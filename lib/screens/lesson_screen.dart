@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -11,6 +12,7 @@ import '../core/downloads.dart';
 import '../core/env.dart';
 import '../core/theme.dart';
 import '../widgets/neu.dart';
+import '../widgets/offline_video.dart';
 
 /// Every lesson of a course in order, each with its module's position, so the player can step through them.
 List<({Map<String, dynamic> lesson, int module})> flattenLessons(Map<String, dynamic> detail) => [
@@ -113,6 +115,7 @@ class _LessonScreenState extends State<LessonScreen> {
         _LessonMedia(
           key: ValueKey(l['id']),
           lesson: l,
+          courseTitle: widget.courseTitle,
           cameraWatched: _cameraWatched,
           onProgress: ({watchedSeconds, playedSeconds, durationSeconds, completed}) => _save(l,
               watchedSeconds: watchedSeconds, playedSeconds: playedSeconds, durationSeconds: durationSeconds, completed: completed),
@@ -251,9 +254,10 @@ typedef VideoProgressSaver = Future<void> Function({int? watchedSeconds, int? pl
 
 /// The box at the top: the video, a button for a PDF or link, a lock, or nothing for a reading lesson.
 class _LessonMedia extends StatelessWidget {
-  const _LessonMedia({super.key, required this.lesson, required this.cameraWatched, required this.onProgress});
+  const _LessonMedia({super.key, required this.lesson, required this.courseTitle, required this.cameraWatched, required this.onProgress});
 
   final Map<String, dynamic> lesson;
+  final String courseTitle;
   final bool cameraWatched;
   final VideoProgressSaver onProgress;
 
@@ -290,7 +294,19 @@ class _LessonMedia extends StatelessWidget {
         final host = Uri.parse(url).host.contains('vimeo') ? 'Vimeo' : Uri.parse(url).host.contains('drive') ? 'Google Drive' : 'YouTube';
         return _MediaBox(icon: Icons.play_circle_outline, text: 'This video plays in $host.', action: 'Play video', onAction: () => _openUrl(context, url));
       }
-      return NetworkVideoBox(url: url, completed: lesson['completed'] == true, onProgress: onProgress);
+      final title = lesson['title'] as String? ?? 'Lesson';
+      return Column(mainAxisSize: MainAxisSize.min, children: [
+        OfflineAwareVideo(
+          offlineKey: 'lesson:${lesson['id']}',
+          url: url,
+          completed: lesson['completed'] == true,
+          onProgress: onProgress,
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+          child: DownloadVideoButton(offlineKey: 'lesson:${lesson['id']}', url: url, title: title, subtitle: courseTitle),
+        ),
+      ]);
     }
     if (type == 'PDF' && lesson['contentFileRef'] != null) {
       return _MediaBox(icon: Icons.picture_as_pdf_outlined, text: 'A PDF document', action: 'Open PDF', onAction: () => _openPdf(context));
@@ -339,10 +355,13 @@ class _MediaBox extends StatelessWidget {
 /// with the sign-in. With [onProgress] it counts seconds really played (not skipped), saves them every 15 seconds and
 /// reports completion once 90% has been played or the video ends, as the website does.
 class NetworkVideoBox extends StatefulWidget {
-  const NetworkVideoBox({super.key, required this.url, this.completed = false, this.onProgress});
+  const NetworkVideoBox({super.key, required this.url, this.completed = false, this.onProgress, this.localFile});
 
   /// Absolute, or a path on the API server such as /api/liveclass/sessions/5/recording.
   final String url;
+
+  /// A downloaded copy: played instead of [url], so it works without internet.
+  final File? localFile;
   final bool completed;
   final VideoProgressSaver? onProgress;
 
@@ -367,7 +386,10 @@ class _NetworkVideoBoxState extends State<NetworkVideoBox> {
     final token = context.read<AuthService>().api.readAccessToken();
     final ours = widget.url.startsWith(apiBaseUrl) || widget.url.startsWith('/');
     final uri = Uri.parse(widget.url.startsWith('/') ? '$apiBaseUrl${widget.url}' : widget.url);
-    _video = VideoPlayerController.networkUrl(uri, httpHeaders: ours && token != null ? {'Authorization': 'Bearer $token'} : const {})
+    final local = widget.localFile;
+    _video = (local != null
+        ? VideoPlayerController.file(local)
+        : VideoPlayerController.networkUrl(uri, httpHeaders: ours && token != null ? {'Authorization': 'Bearer $token'} : const {}))
       ..initialize().then((_) {
         if (mounted) setState(() {});
       }, onError: (_) {

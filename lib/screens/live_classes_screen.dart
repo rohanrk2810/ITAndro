@@ -8,7 +8,7 @@ import '../core/format.dart';
 import '../core/theme.dart';
 import '../widgets/async_list.dart';
 import '../widgets/neu.dart';
-import 'lesson_screen.dart';
+import '../widgets/offline_video.dart';
 import 'live_room_screen.dart';
 
 /// Live classes: Upcoming (a class running now on top, then by day) and Past (with the recording, once there is one).
@@ -255,7 +255,16 @@ class RecordingScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text(_classTitle(s), maxLines: 1, overflow: TextOverflow.ellipsis)),
       body: ListView(children: [
-        NetworkVideoBox(url: '/api/liveclass/sessions/${s['id']}/recording'),
+        OfflineAwareVideo(offlineKey: 'recording:${s['id']}', url: '/api/liveclass/sessions/${s['id']}/recording'),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+          child: DownloadVideoButton(
+            offlineKey: 'recording:${s['id']}',
+            url: '/api/liveclass/sessions/${s['id']}/recording',
+            title: _classTitle(s),
+            subtitle: 'Class recording · ${dayLabel(s['sessionDate'] as String?)}',
+          ),
+        ),
         Padding(
           padding: const EdgeInsets.all(16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

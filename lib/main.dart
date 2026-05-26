@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import 'auth/auth_service.dart';
 import 'core/app_lock.dart';
+import 'core/offline_videos.dart';
 import 'core/theme.dart';
 import 'screens/home_screen.dart';
 import 'screens/lock_screen.dart';
@@ -14,10 +15,12 @@ void main() {
   WidgetsFlutterBinding.ensureInitialized();
   final auth = AuthService()..bootstrap();
   final lock = AppLock()..load();
+  final videos = OfflineVideos(auth.api.dio)..load();
   runApp(MultiProvider(
     providers: [
       ChangeNotifierProvider.value(value: auth),
       ChangeNotifierProvider.value(value: lock),
+      ChangeNotifierProvider.value(value: videos),
     ],
     child: const ItIlmsApp(),
   ));
