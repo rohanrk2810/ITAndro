@@ -10,6 +10,7 @@ import '../widgets/async_list.dart';
 import '../widgets/neu.dart';
 import '../widgets/offline_video.dart';
 import 'live_room_screen.dart';
+import 'monitor_gate_screen.dart';
 
 /// Live classes: Upcoming (a class running now on top, then by day) and Past (with the recording, once there is one).
 class LiveClassesScreen extends StatefulWidget {
@@ -63,7 +64,9 @@ class _LiveClassesScreenState extends State<LiveClassesScreen> {
 
 /// Joins a class: LiveKit rooms open in the app, an outside link (Meet, Zoom) opens in its own app.
 Future<void> joinLiveClass(BuildContext context, Map<String, dynamic> s) async {
-  final api = context.read<AuthService>().api.dio;
+  final auth = context.read<AuthService>();
+  final api = auth.api.dio;
+  final student = auth.user?.role == 'STUDENT';
   final navigator = Navigator.of(context);
   final messenger = ScaffoldMessenger.of(context);
   try {
@@ -74,6 +77,17 @@ Future<void> joinLiveClass(BuildContext context, Map<String, dynamic> s) async {
       // Google Meet, Zoom and the like have no room or token here: hand over to the browser or the app.
       await launchUrl(Uri.parse(external), mode: LaunchMode.externalApplication);
       return;
+    }
+    // A student in a class with monitoring on goes through the same camera check as on the website.
+    if (join['roomAdmin'] != true && student) {
+      final settings = await api
+          .get('/api/liveclass/class-sessions/${s['classSessionId']}/monitoring')
+          .then((r) => r.data as Map<String, dynamic>?, onError: (_) => null);
+      // If the setting cannot be read, behave as "off": a failed lookup must not lock a student out (as on the website).
+      if (settings != null && settings['enabled'] == true) {
+        await navigator.push(MaterialPageRoute(builder: (_) => MonitorGateScreen(join: join, settings: settings)));
+        return;
+      }
     }
     await navigator.push(MaterialPageRoute(builder: (_) => LiveRoomScreen(join: join)));
   } catch (e) {
