@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The dark ground, when the phone is in dark mode. -->
+    <color name="splash_ground">#292D34</color>
+</resources>

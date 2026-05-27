@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="splash_orange">#C2410C</color>
+    <!-- The app ground behind the icon while Flutter starts; the Flutter splash takes over with the same colour. -->
+    <color name="splash_ground">#E6EAF0</color>
 </resources>
