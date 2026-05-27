@@ -6,20 +6,24 @@ import 'package:provider/provider.dart';
 
 import '../auth/auth_service.dart';
 import '../core/api_client.dart';
+import '../core/class_monitor.dart';
 import 'live_host_panel.dart';
 
 /// In the class: everyone's video, plus mic and camera switches the server allowed for this person.
 class LiveRoomScreen extends StatefulWidget {
-  const LiveRoomScreen({super.key, required this.join});
+  const LiveRoomScreen({super.key, required this.join, this.monitor});
 
   /// The join response: serverUrl, token, canMic, canCamera and the class details.
   final Map<String, dynamic> join;
+
+  /// Set when monitoring is on for this student: started at the gate, stopped when the room closes.
+  final ClassMonitor? monitor;
 
   @override
   State<LiveRoomScreen> createState() => _LiveRoomScreenState();
 }
 
-class _LiveRoomScreenState extends State<LiveRoomScreen> {
+class _LiveRoomScreenState extends State<LiveRoomScreen> with WidgetsBindingObserver {
   final Room _room = Room();
   late final EventsListener<RoomEvent> _events = _room.createListener();
   String? _error;
@@ -28,7 +32,9 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
   String? _ended;
 
   bool get _canMic => widget.join['canMic'] == true;
-  bool get _canCamera => widget.join['canCamera'] == true;
+  /// Under monitoring the front camera belongs to the face check; Android lets only one user have it.
+  bool get _canCamera => widget.join['canCamera'] == true && widget.monitor == null;
+  rtc.RTCVideoRenderer? _monitorView;
   bool get _canShare => widget.join['canScreenShare'] == true;
 
   /// The class trainer or staff: they get the people panel and End class.
@@ -38,6 +44,16 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
   @override
   void initState() {
     super.initState();
+    final monitor = widget.monitor;
+    if (monitor != null) {
+      WidgetsBinding.instance.addObserver(this);
+      monitor.addListener(_onMonitor);
+      final view = rtc.RTCVideoRenderer();
+      view.initialize().then((_) {
+        view.srcObject = monitor.camera;
+        if (mounted) setState(() => _monitorView = view);
+      });
+    }
     _events
       ..listen((_) {
         if (mounted) setState(() {});
@@ -45,7 +61,13 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
       ..on<RoomDisconnectedEvent>((e) {
         // Leaving by the button pops the screen; anything else means the class ended or the line dropped.
         if (mounted && !_leaving) {
-          setState(() => _ended = e.reason == DisconnectReason.roomDeleted ? 'The class has ended.' : 'You were disconnected from the class.');
+          setState(() => _ended = switch (e.reason) {
+                DisconnectReason.roomDeleted => 'The class has ended.',
+                DisconnectReason.participantRemoved => widget.monitor != null
+                    ? 'You were removed from the class after repeated monitoring notes. You may join again.'
+                    : 'You were removed from the class.',
+                _ => 'You were disconnected from the class.',
+              });
         }
       });
     _connect();
@@ -189,8 +211,27 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
     if (choice == 'end') await _endClass();
   }
 
+  void _onMonitor() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final monitor = widget.monitor;
+    if (monitor == null) return;
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) monitor.wentAway();
+    if (state == AppLifecycleState.resumed) monitor.cameBack();
+  }
+
   @override
   void dispose() {
+    if (widget.monitor != null) {
+      WidgetsBinding.instance.removeObserver(this);
+      widget.monitor!.removeListener(_onMonitor);
+      _monitorView?.srcObject = null;
+      _monitorView?.dispose();
+      widget.monitor!.dispose();
+    }
     _events.dispose();
     _stopBackground();
     _room.disconnect();
@@ -288,7 +329,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
             Text('${people.length} in class', style: const TextStyle(fontSize: 12, color: Colors.white70)),
         ]),
       ),
-      body: body,
+      body: widget.monitor == null || _error != null || _ended != null ? body : Stack(children: [body, ..._monitorOverlay()]),
       bottomNavigationBar: _error != null || _ended != null
           ? null
           : SafeArea(
@@ -320,6 +361,72 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
               ),
             ),
     );
+  }
+}
+
+extension on _LiveRoomScreenState {
+  /// The student's own camera in a corner (so they can see they are in view) and the website's warnings.
+  List<Widget> _monitorOverlay() {
+    final m = widget.monitor!;
+    final view = _monitorView;
+    final banner = !m.showWarning
+        ? null
+        : m.awayNotice != null
+            ? 'You left the class for ${m.awayNotice} seconds. Please stay in the class.'
+            : m.warn
+                ? (m.status == 'off' ? 'Please keep your camera on.' : m.warningMessage)
+                : m.micProblem
+                    ? 'Please keep your microphone allowed and on.'
+                    : null;
+    final (dot, label) = switch (m.status) {
+      'ok' => (Colors.greenAccent, 'Monitoring on'),
+      'no-face' => (Colors.amber, 'Face not visible'),
+      'multiple-faces' => (Colors.amber, 'More than one face'),
+      'off' => (Colors.redAccent, 'Camera off'),
+      _ => (Colors.white54, 'Starting check'),
+    };
+    return [
+      Positioned(
+        right: 10,
+        top: 10,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: Container(
+              width: 96,
+              height: 128,
+              color: Colors.black,
+              child: view == null ? null : rtc.RTCVideoView(view, mirror: true, objectFit: rtc.RTCVideoViewObjectFit.RTCVideoViewObjectFitCover),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(4)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.circle, size: 8, color: dot),
+              const SizedBox(width: 4),
+              Text(label, style: const TextStyle(color: Colors.white, fontSize: 11)),
+            ]),
+          ),
+        ]),
+      ),
+      if (banner != null)
+        Positioned(
+          left: 12,
+          right: 120,
+          top: 10,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(color: const Color(0xFFFFF3CD), borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFFF59E0B))),
+            child: Row(children: [
+              const Icon(Icons.warning_amber_rounded, color: Color(0xFF92400E), size: 20),
+              const SizedBox(width: 8),
+              Expanded(child: Text(banner, style: const TextStyle(color: Color(0xFF78350F), fontSize: 13, fontWeight: FontWeight.w500))),
+            ]),
+          ),
+        ),
+    ];
   }
 }
 
