@@ -8,6 +8,7 @@ import '../core/app_lock.dart';
 import '../core/env.dart';
 import '../core/offline_videos.dart';
 import '../core/theme.dart';
+import '../core/theme_mode.dart';
 import '../widgets/async_list.dart';
 import '../widgets/neu.dart';
 import 'certificates_screen.dart';
@@ -80,6 +81,8 @@ class AccountScreen extends StatelessWidget {
             _Row(Icons.folder_outlined, 'My files', () => _push(context, 'Files', const FilesScreen())),
           ]),
         const SizedBox(height: 24),
+        const _Appearance(),
+        const SizedBox(height: 24),
         const _FingerprintSwitch(),
         const SizedBox(height: 24),
         _Group(rows: [
@@ -92,8 +95,8 @@ class AccountScreen extends StatelessWidget {
           _Row(Icons.logout, 'Sign out', () => _signOut(context, auth), danger: true),
         ]),
         if (!student)
-          const Padding(
-            padding: EdgeInsets.fromLTRB(4, 12, 4, 0),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 12, 4, 0),
             child: Text('Admissions, fees, HR and reports are on the website.',
                 style: TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
           ),
@@ -133,7 +136,7 @@ class _Header extends StatelessWidget {
             width: 68,
             height: 68,
             child: Center(
-              child: Text(_initials, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: AppColors.primaryText)),
+              child: Text(_initials, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: AppColors.primaryText)),
             ),
           ),
         ),
@@ -142,12 +145,12 @@ class _Header extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w500)),
             const SizedBox(height: 2),
-            Text(email, style: const TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
+            Text(email, style: TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
             const SizedBox(height: 2),
             if (studentApi != null)
               _StudentCode(auth: studentApi!)
             else
-              Text(roles.map(_roleName).join(', '), style: const TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
+              Text(roles.map(_roleName).join(', '), style: TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
           ]),
         ),
       ]),
@@ -182,7 +185,33 @@ class _StudentCodeState extends State<_StudentCode> {
   @override
   Widget build(BuildContext context) => _code == null
       ? const SizedBox.shrink()
-      : Text('Student ID $_code', style: const TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant));
+      : Text('Student ID $_code', style: TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant));
+}
+
+/// Light, dark, or as the phone is set.
+class _Appearance extends StatelessWidget {
+  const _Appearance();
+
+  @override
+  Widget build(BuildContext context) {
+    final themes = context.watch<ThemeController>();
+    return NeuBox(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(Icons.dark_mode_outlined, color: AppColors.onSurface),
+          const SizedBox(width: 16),
+          const Text('Appearance', style: TextStyle(fontSize: 16)),
+        ]),
+        const SizedBox(height: 12),
+        NeuSegmented(
+          labels: const ['Phone setting', 'Light', 'Dark'],
+          selected: themes.mode.index,
+          onChanged: (i) => themes.set(AppThemeMode.values[i]),
+        ),
+      ]),
+    );
+  }
 }
 
 /// Fingerprint unlock on or off. Hidden on a phone with no fingerprint or screen lock.
@@ -199,9 +228,9 @@ class _FingerprintSwitch extends StatelessWidget {
         return NeuBox(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: SwitchListTile(
-            secondary: const Icon(Icons.fingerprint, color: AppColors.onSurface),
+            secondary: Icon(Icons.fingerprint, color: AppColors.onSurface),
             title: const Text('Unlock with fingerprint'),
-            subtitle: const Text('Ask for the fingerprint or phone PIN when the app opens',
+            subtitle: Text('Ask for the fingerprint or phone PIN when the app opens',
                 style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
             value: lock.enabled,
             onChanged: (on) async {
@@ -238,11 +267,11 @@ class _Group extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Column(children: [
         for (final (i, r) in rows.indexed) ...[
-          if (i > 0) const Divider(height: 1, indent: 56, endIndent: 16, color: AppColors.outlineVariant),
+          if (i > 0) Divider(height: 1, indent: 56, endIndent: 16, color: AppColors.outlineVariant),
           ListTile(
             leading: Icon(r.icon, color: r.danger ? AppColors.error : AppColors.onSurface),
             title: Text(r.label, style: TextStyle(color: r.danger ? AppColors.error : null)),
-            trailing: r.danger ? null : const Icon(Icons.chevron_right, color: AppColors.outline),
+            trailing: r.danger ? null : Icon(Icons.chevron_right, color: AppColors.outline),
             onTap: r.onTap,
           ),
         ],
@@ -289,13 +318,13 @@ class _StudentDetails extends StatelessWidget {
               for (final (key, label) in _fields)
                 if (s[key] != null && '${s[key]}'.isNotEmpty)
                   ListTile(
-                    title: Text(label, style: const TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
-                    subtitle: Text('${s[key]}', style: const TextStyle(fontSize: 16, color: AppColors.onSurface)),
+                    title: Text(label, style: TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
+                    subtitle: Text('${s[key]}', style: TextStyle(fontSize: 16, color: AppColors.onSurface)),
                   ),
             ]),
           ),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(4, 12, 4, 0),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 12, 4, 0),
             child: Text('To change these details, contact the institute office.',
                 style: TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
           ),
