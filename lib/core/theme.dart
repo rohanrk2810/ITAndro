@@ -1,35 +1,115 @@
 import 'package:flutter/material.dart';
 
-/// The design canvas's colours: soft neumorphism on a cool grey ground, brand orange for the main action.
-/// Change them here, never in a screen.
+/// One set of the app's colours.
+class Palette {
+  const Palette({
+    required this.primary,
+    required this.primaryText,
+    required this.primaryContainer,
+    required this.onPrimaryContainer,
+    required this.tertiary,
+    required this.tertiaryContainer,
+    required this.onTertiaryContainer,
+    required this.surface,
+    required this.surfaceContainer,
+    required this.onSurface,
+    required this.onSurfaceVariant,
+    required this.outline,
+    required this.outlineVariant,
+    required this.error,
+    required this.success,
+    required this.progressTrack,
+    required this.shadowDark,
+    required this.shadowLight,
+  });
+
+  final Color primary, primaryText, primaryContainer, onPrimaryContainer;
+  final Color tertiary, tertiaryContainer, onTertiaryContainer;
+  final Color surface, surfaceContainer, onSurface, onSurfaceVariant, outline, outlineVariant;
+  final Color error, success, progressTrack, shadowDark, shadowLight;
+
+  /// The design canvas: soft neumorphism on a cool grey ground, brand orange for the main action.
+  static const light = Palette(
+    primary: Color(0xFFC2410C),
+    primaryText: Color(0xFFA8380A),
+    primaryContainer: Color(0xFFFFDBCC),
+    onPrimaryContainer: Color(0xFF3A0F00),
+    tertiary: Color(0xFF00658E),
+    tertiaryContainer: Color(0xFFC7E7FF),
+    onTertiaryContainer: Color(0xFF001E2E),
+    surface: Color(0xFFE6EAF0),
+    surfaceContainer: Color(0xFFDDE2EA),
+    onSurface: Color(0xFF2D3340),
+    onSurfaceVariant: Color(0xFF535B69),
+    outline: Color(0xFF8A92A0),
+    outlineVariant: Color(0xFFC9CFD8),
+    error: Color(0xFFBA1A1A),
+    success: Color(0xFF2E7D32),
+    progressTrack: Color(0xFFD3D8E0),
+    shadowDark: Color(0xFFC3C9D3),
+    shadowLight: Color(0xFFFFFFFF),
+  );
+
+  /// The same neumorphism at night: a slate ground, shadows a shade darker and lighter, a brighter orange.
+  static const dark = Palette(
+    primary: Color(0xFFEA580C),
+    primaryText: Color(0xFFFDBA74),
+    primaryContainer: Color(0xFF5A2410),
+    onPrimaryContainer: Color(0xFFFFDBCC),
+    tertiary: Color(0xFF7DD3FC),
+    tertiaryContainer: Color(0xFF0B3A52),
+    onTertiaryContainer: Color(0xFFC7E7FF),
+    surface: Color(0xFF292D34),
+    surfaceContainer: Color(0xFF23272D),
+    onSurface: Color(0xFFE6E9EE),
+    onSurfaceVariant: Color(0xFFA9B1BD),
+    outline: Color(0xFF79818E),
+    outlineVariant: Color(0xFF3D434C),
+    error: Color(0xFFFF8A80),
+    success: Color(0xFF81C784),
+    progressTrack: Color(0xFF1F2328),
+    shadowDark: Color(0xFF1C1F24),
+    shadowLight: Color(0xFF363B44),
+  );
+}
+
+/// The colours in use, light or dark. Screens read them here and never write a colour of their own.
+/// The app is rebuilt from the top when the theme changes, so every screen picks up the new set.
 abstract final class AppColors {
-  static const primary = Color(0xFFC2410C);
+  static Palette current = Palette.light;
+  static bool get isDark => identical(current, Palette.dark);
 
-  /// Orange for text and icons on the grey ground: [primary] itself is a shade too light there for small text.
-  static const primaryText = Color(0xFFA8380A);
-  static const primaryContainer = Color(0xFFFFDBCC);
-  static const onPrimaryContainer = Color(0xFF3A0F00);
-  static const tertiary = Color(0xFF00658E);
-  static const tertiaryContainer = Color(0xFFC7E7FF);
-  static const onTertiaryContainer = Color(0xFF001E2E);
-  static const surface = Color(0xFFE6EAF0);
-  static const surfaceContainer = Color(0xFFDDE2EA);
-  static const onSurface = Color(0xFF2D3340);
-  static const onSurfaceVariant = Color(0xFF535B69);
-  static const outline = Color(0xFF8A92A0);
-  static const outlineVariant = Color(0xFFC9CFD8);
-  static const error = Color(0xFFBA1A1A);
-  static const progressTrack = Color(0xFFD3D8E0);
+  static Color get primary => current.primary;
 
-  /// The two lights of neumorphism: dark below-right, white above-left.
-  static const shadowDark = Color(0xFFC3C9D3);
-  static const shadowLight = Color(0xFFFFFFFF);
+  /// Orange for text and icons on the ground: [primary] itself is a shade too weak there for small text.
+  static Color get primaryText => current.primaryText;
+  static Color get primaryContainer => current.primaryContainer;
+  static Color get onPrimaryContainer => current.onPrimaryContainer;
+  static Color get tertiary => current.tertiary;
+  static Color get tertiaryContainer => current.tertiaryContainer;
+  static Color get onTertiaryContainer => current.onTertiaryContainer;
+  static Color get surface => current.surface;
+  static Color get surfaceContainer => current.surfaceContainer;
+  static Color get onSurface => current.onSurface;
+  static Color get onSurfaceVariant => current.onSurfaceVariant;
+  static Color get outline => current.outline;
+  static Color get outlineVariant => current.outlineVariant;
+  static Color get error => current.error;
+
+  /// Green for passed, present, paid.
+  static Color get success => current.success;
+  static Color get progressTrack => current.progressTrack;
+
+  /// The two lights of neumorphism: a shadow below-right and a highlight above-left.
+  static Color get shadowDark => current.shadowDark;
+  static Color get shadowLight => current.shadowLight;
 }
 
 ThemeData buildAppTheme() {
-  final scheme = ColorScheme.fromSeed(seedColor: AppColors.primary).copyWith(
+  final scheme = ColorScheme.fromSeed(seedColor: AppColors.primary, brightness: AppColors.isDark ? Brightness.dark : Brightness.light).copyWith(
     primary: AppColors.primary,
     onPrimary: Colors.white,
+    brightness: AppColors.isDark ? Brightness.dark : Brightness.light,
     primaryContainer: AppColors.primaryContainer,
     onPrimaryContainer: AppColors.onPrimaryContainer,
     tertiary: AppColors.tertiary,
@@ -47,7 +127,7 @@ ThemeData buildAppTheme() {
   final base = ThemeData(colorScheme: scheme, useMaterial3: true);
   return base.copyWith(
     scaffoldBackgroundColor: AppColors.surface,
-    appBarTheme: const AppBarTheme(
+    appBarTheme: AppBarTheme(
       backgroundColor: AppColors.surface,
       foregroundColor: AppColors.onSurface,
       surfaceTintColor: Colors.transparent,
@@ -68,16 +148,16 @@ ThemeData buildAppTheme() {
       style: OutlinedButton.styleFrom(
         minimumSize: const Size(64, 48),
         foregroundColor: AppColors.primaryText,
-        side: const BorderSide(color: AppColors.outline),
+        side: BorderSide(color: AppColors.outline),
       ),
     ),
     textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: AppColors.primaryText)),
-    progressIndicatorTheme: const ProgressIndicatorThemeData(linearTrackColor: AppColors.progressTrack),
-    navigationBarTheme: const NavigationBarThemeData(
+    progressIndicatorTheme: ProgressIndicatorThemeData(linearTrackColor: AppColors.progressTrack),
+    navigationBarTheme: NavigationBarThemeData(
       backgroundColor: AppColors.surfaceContainer,
       indicatorColor: AppColors.primaryContainer,
       surfaceTintColor: Colors.transparent,
     ),
-    tabBarTheme: const TabBarTheme(dividerColor: AppColors.outlineVariant),
+    tabBarTheme: TabBarTheme(dividerColor: AppColors.outlineVariant),
   );
 }
