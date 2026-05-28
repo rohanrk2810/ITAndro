@@ -21,7 +21,7 @@ class NeuBox extends StatefulWidget {
     this.radius = 20,
     this.padding = const EdgeInsets.all(16),
     this.distance = 6,
-    this.color = AppColors.surface,
+    this.color,
     this.onTap,
     this.semanticLabel,
   });
@@ -33,7 +33,9 @@ class NeuBox extends StatefulWidget {
 
   /// How far the light falls: larger for big cards, smaller for chips.
   final double distance;
-  final Color color;
+
+  /// The ground by default.
+  final Color? color;
   final VoidCallback? onTap;
   final String? semanticLabel;
 
@@ -52,7 +54,7 @@ class _NeuBoxState extends State<NeuBox> {
       duration: const Duration(milliseconds: 120),
       padding: widget.padding,
       decoration: BoxDecoration(
-        color: widget.color,
+        color: widget.color ?? AppColors.surface,
         borderRadius: radius,
         boxShadow: depth == NeuDepth.raised ? neuShadows(widget.distance) : null,
       ),
@@ -194,7 +196,7 @@ class NeuIconButton extends StatelessWidget {
               Positioned(
                 top: size * 0.24,
                 right: size * 0.26,
-                child: Container(width: 8, height: 8, decoration: const BoxDecoration(color: AppColors.error, shape: BoxShape.circle)),
+                child: Container(width: 8, height: 8, decoration: BoxDecoration(color: AppColors.error, shape: BoxShape.circle)),
               ),
           ]),
         ),
@@ -234,14 +236,14 @@ class NeuProgress extends StatelessWidget {
 
 /// A small heading above a group: "CONTINUE LEARNING".
 class NeuLabel extends StatelessWidget {
-  const NeuLabel(this.text, {super.key, this.color = AppColors.onSurfaceVariant});
+  const NeuLabel(this.text, {super.key, this.color});
 
   final String text;
-  final Color color;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) =>
-      Text(text.toUpperCase(), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, letterSpacing: 0.5, color: color));
+      Text(text.toUpperCase(), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, letterSpacing: 0.5, color: color ?? AppColors.onSurfaceVariant));
 }
 
 /// A pressed track with one raised segment for the selected choice, used as tabs.

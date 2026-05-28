@@ -51,7 +51,7 @@ class DownloadVideoButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = context.watch<OfflineVideos>();
-    const muted = TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant);
+    final muted = TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant);
     if (store.progress.containsKey(offlineKey)) {
       final p = store.progress[offlineKey];
       return Row(children: [
@@ -68,7 +68,7 @@ class DownloadVideoButton extends StatelessWidget {
     if (store.isSaved(offlineKey)) {
       final v = store.all.firstWhere((v) => v.key == offlineKey);
       return Row(children: [
-        const Icon(Icons.download_done, size: 20, color: Color(0xFF2E7D32)),
+        Icon(Icons.download_done, size: 20, color: AppColors.success),
         const SizedBox(width: 8),
         Expanded(child: Text('Saved for offline · ${formatBytes(v.bytes)}', style: muted)),
         TextButton(
