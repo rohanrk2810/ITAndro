@@ -9,11 +9,10 @@ import '../widgets/async_list.dart';
 import '../widgets/neu.dart';
 import 'courses_screen.dart';
 
-const _muted = TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant);
-const _green = Color(0xFF2E7D32);
+TextStyle get _muted => TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant);
 
 (String, Color) _status(String? s) => switch (s) {
-      'APPROVED' => ('Approved', _green),
+      'APPROVED' => ('Approved', AppColors.success),
       'REJECTED' => ('Not approved', AppColors.error),
       'CANCELLED' => ('Withdrawn', AppColors.onSurfaceVariant),
       _ => ('Waiting', AppColors.primaryText),
@@ -57,11 +56,11 @@ class CourseCatalogScreen extends StatelessWidget {
                       Text(meta, style: _muted),
                       if (c['fee'] != null) ...[
                         const SizedBox(height: 4),
-                        Text(_fee(c['fee'] as num?), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.primaryText)),
+                        Text(_fee(c['fee'] as num?), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.primaryText)),
                       ],
                     ]),
                   ),
-                  const Icon(Icons.chevron_right, color: AppColors.outline),
+                  Icon(Icons.chevron_right, color: AppColors.outline),
                 ]),
               );
             },
@@ -161,17 +160,17 @@ class _RequestToJoinState extends State<RequestToJoin> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('Join ${widget.course['title'] ?? 'this course'}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
             const SizedBox(height: 6),
-            const Text('Send a request to the institute. Once it is approved you are added to a batch and the lessons open up.', style: _muted),
+            Text('Send a request to the institute. Once it is approved you are added to a batch and the lessons open up.', style: _muted),
             const SizedBox(height: 12),
             Text('Course fee: ${_fee(widget.course['fee'] as num?)}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
             if (latest != null) ...[
               const SizedBox(height: 10),
               Text('Your last request was ${_status(status).$1.toLowerCase()}${latest['decisionNote'] != null ? ': ${latest['decisionNote']}' : ''}. You can ask again.',
-                  style: const TextStyle(fontSize: 13, color: AppColors.error)),
+                  style: TextStyle(fontSize: 13, color: AppColors.error)),
             ],
             if (batches.isNotEmpty) ...[
               const SizedBox(height: 16),
-              const Text('Preferred batch (optional)', style: _muted),
+              Text('Preferred batch (optional)', style: _muted),
               const SizedBox(height: 8),
               NeuBox(
                 depth: NeuDepth.pressed,

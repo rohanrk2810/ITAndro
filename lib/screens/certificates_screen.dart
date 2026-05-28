@@ -62,16 +62,16 @@ class CertificatesScreen extends StatelessWidget {
                     Text(c['courseTitle'] as String? ?? '', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
                     const SizedBox(height: 4),
                     Text('${c['certificateNo']} · issued ${dayLabel(c['issueDate'] as String? ?? '')}',
-                        style: const TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
+                        style: TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
                     if (revoked) ...[
                       const SizedBox(height: 6),
-                      const NeuLabel('Revoked', color: AppColors.error),
+                      NeuLabel('Revoked', color: AppColors.error),
                       if (c['revokedReason'] != null)
-                        Text('${c['revokedReason']}', style: const TextStyle(fontSize: 13, color: AppColors.error)),
+                        Text('${c['revokedReason']}', style: TextStyle(fontSize: 13, color: AppColors.error)),
                     ],
                   ]),
                 ),
-                if (!revoked) const Icon(Icons.download_outlined, color: AppColors.onSurfaceVariant),
+                if (!revoked) Icon(Icons.download_outlined, color: AppColors.onSurfaceVariant),
               ]),
             );
           },

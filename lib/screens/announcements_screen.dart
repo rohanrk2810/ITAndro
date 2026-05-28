@@ -37,7 +37,7 @@ class AnnouncementsScreen extends StatelessWidget {
                     NeuLabel(category.replaceAll('_', ' '), color: AppColors.primaryText),
                     const SizedBox(width: 8),
                   ],
-                  Text(timeAgo(a['createdAt'] as String?), style: const TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
+                  Text(timeAgo(a['createdAt'] as String?), style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
                 ]),
                 const SizedBox(height: 8),
                 Text(a['title'] as String? ?? '', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w500)),

@@ -118,31 +118,31 @@ class _TestsTabState extends State<_TestsTab> {
                 Row(children: [
                   NeuLabel(
                     resuming ? 'In progress' : open ? 'Open now' : 'Not open',
-                    color: open || resuming ? const Color(0xFF2E7D32) : AppColors.onSurfaceVariant,
+                    color: open || resuming ? AppColors.success : AppColors.onSurfaceVariant,
                   ),
                   if (t['secureMode'] == true) ...[
                     const SizedBox(width: 8),
-                    const Icon(Icons.lock_outline, size: 14, color: AppColors.onSurfaceVariant),
+                    Icon(Icons.lock_outline, size: 14, color: AppColors.onSurfaceVariant),
                     const SizedBox(width: 2),
-                    const Text('Secure', style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
+                    Text('Secure', style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
                   ],
                 ]),
                 const SizedBox(height: 8),
                 Text(t['title'] as String? ?? '', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w500)),
                 const SizedBox(height: 6),
                 Text('${t['durationMinutes']} min · ${t['totalMarks']} marks · pass ${t['passPercentage']}% · attempts $used/${t['attemptsAllowed']}',
-                    style: const TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
+                    style: TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
                 if (t['availableUntil'] != null)
                   Text('Open until ${(t['availableUntil'] as String).replaceFirst('T', ' ').split('.').first}',
-                      style: const TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
+                      style: TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
                 if (best != null) ...[
                   const SizedBox(height: 6),
                   Text('Best ${best.toStringAsFixed(1)}%${t['passed'] == true ? ' · Passed' : ''}',
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: t['passed'] == true ? const Color(0xFF2E7D32) : AppColors.onSurface)),
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: t['passed'] == true ? AppColors.success : AppColors.onSurface)),
                 ],
                 if (open || resuming)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 8),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
                     child: Text('Take this test on a computer: the website or the desktop app. Tests cannot be taken on the phone.',
                         style: TextStyle(fontSize: 13, color: AppColors.primaryText)),
                   ),
@@ -194,10 +194,10 @@ class _AssignmentsTab extends StatelessWidget {
                     Text(a['title'] as String? ?? '', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
                     const SizedBox(height: 4),
                     Text('Due ${_due(a['dueAt'] as String?)} · ${a['maxMarks']} marks',
-                        style: const TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
+                        style: TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
                   ]),
                 ),
-                const Icon(Icons.chevron_right, color: AppColors.outline),
+                Icon(Icons.chevron_right, color: AppColors.outline),
               ]),
             );
           },
@@ -218,9 +218,9 @@ String _due(String? iso) {
 (String, Color) _submissionState(Map<String, dynamic> a, Map<String, dynamic>? mine) {
   if (mine == null) return a['overdue'] == true ? ('Overdue', AppColors.error) : ('To do', AppColors.primaryText);
   return switch (mine['status']) {
-    'EVALUATED' => ('Marked', const Color(0xFF2E7D32)),
+    'EVALUATED' => ('Marked', AppColors.success),
     'LATE' => ('Submitted late', AppColors.primaryText),
-    _ => ('Submitted', const Color(0xFF2E7D32)),
+    _ => ('Submitted', AppColors.success),
   };
 }
 
@@ -316,10 +316,10 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
           onTap: onTap,
           semanticLabel: name,
           child: Row(children: [
-            const Icon(Icons.description_outlined, size: 20, color: AppColors.primaryText),
+            Icon(Icons.description_outlined, size: 20, color: AppColors.primaryText),
             const SizedBox(width: 10),
             Expanded(child: Text(name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14))),
-            if (onTap != null) const Icon(Icons.download_outlined, size: 20, color: AppColors.onSurfaceVariant),
+            if (onTap != null) Icon(Icons.download_outlined, size: 20, color: AppColors.onSurfaceVariant),
             if (onRemove != null)
               IconButton(
                 tooltip: 'Remove',
@@ -334,7 +334,7 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
   @override
   Widget build(BuildContext context) {
     final api = _api;
-    const muted = TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant);
+    final muted = TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant);
     return Scaffold(
       appBar: AppBar(title: const Text('Assignment')),
       body: AsyncBody<Map<String, dynamic>>(
@@ -379,7 +379,7 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
                     if (mine['marks'] != null) ...[
                       const SizedBox(height: 8),
                       Text('${mine['marks']} / ${a['maxMarks']} marks',
-                          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: AppColors.primaryText)),
+                          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: AppColors.primaryText)),
                     ],
                     if (mine['feedback'] != null) ...[
                       const SizedBox(height: 8),
@@ -393,9 +393,9 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
               ],
               const SizedBox(height: 20),
               if (evaluated)
-                const Text('This has been marked.', style: muted)
+                Text('This has been marked.', style: muted)
               else if (closed)
-                const Text('The deadline has passed and late work is not accepted.', style: TextStyle(fontSize: 13, color: AppColors.error))
+                Text('The deadline has passed and late work is not accepted.', style: TextStyle(fontSize: 13, color: AppColors.error))
               else ...[
                 NeuBox(
                   depth: NeuDepth.pressed,

@@ -8,8 +8,7 @@ import '../widgets/async_list.dart';
 import '../widgets/neu.dart';
 import 'attendance_screen.dart';
 
-const _muted = TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant);
-const _green = Color(0xFF2E7D32);
+TextStyle get _muted => TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant);
 
 String _words(String? s) {
   if (s == null || s.isEmpty) return '';
@@ -18,7 +17,7 @@ String _words(String? s) {
 }
 
 Color _statusColor(String? s) => switch (s) {
-      'ONGOING' || 'COMPLETED' => _green,
+      'ONGOING' || 'COMPLETED' => AppColors.success,
       'CANCELLED' => AppColors.error,
       _ => AppColors.primaryText,
     };
@@ -173,7 +172,7 @@ class _Sessions extends StatelessWidget {
                   ]),
                 ),
                 NeuLabel(_words(s['status'] as String?), color: cancelled ? AppColors.error : AppColors.onSurfaceVariant),
-                if (!cancelled) const Icon(Icons.chevron_right, color: AppColors.outline),
+                if (!cancelled) Icon(Icons.chevron_right, color: AppColors.outline),
               ]),
             );
           },
@@ -204,13 +203,13 @@ class _Students extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
               child: Column(children: [
                 for (final (i, s) in students.cast<Map<String, dynamic>>().indexed) ...[
-                  if (i > 0) const Divider(height: 1, color: AppColors.surfaceContainer),
+                  if (i > 0) Divider(height: 1, color: AppColors.surfaceContainer),
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(s['studentName'] as String? ?? ''),
                     subtitle: Text(s['studentCode'] as String? ?? '', style: _muted),
                     trailing: NeuLabel(_words(s['status'] as String?),
-                        color: s['status'] == 'ACTIVE' || s['status'] == 'ENROLLED' ? _green : AppColors.onSurfaceVariant),
+                        color: s['status'] == 'ACTIVE' || s['status'] == 'ENROLLED' ? AppColors.success : AppColors.onSurfaceVariant),
                   ),
                 ],
               ]),
@@ -250,7 +249,7 @@ class _AttendanceSummary extends StatelessWidget {
                 Row(children: [
                   Expanded(child: Text(r['studentName'] as String? ?? '', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500))),
                   Text(pct == null ? '–' : '${pct.round()}%',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: low ? AppColors.error : _green)),
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: low ? AppColors.error : AppColors.success)),
                 ]),
                 const SizedBox(height: 8),
                 NeuProgress(value: pct == null ? 0 : (pct / 100).clamp(0, 1).toDouble(), height: 8),

@@ -77,7 +77,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       });
 
   static Color _color(String status) => switch (status) {
-        'PRESENT' => const Color(0xFF2E7D32),
+        'PRESENT' => AppColors.success,
         'ABSENT' => AppColors.error,
         'LATE' => AppColors.primaryText,
         _ => AppColors.tertiary,
@@ -86,7 +86,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   @override
   Widget build(BuildContext context) {
     final s = widget.session;
-    const muted = TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant);
+    final muted = TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant);
     return Scaffold(
       appBar: AppBar(title: Text('Attendance · ${dayLabel(s['sessionDate'] as String?)}')),
       body: AsyncBody<(List<dynamic>, List<dynamic>)>(
@@ -118,7 +118,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                       ]),
                       if (already) ...[
                         const SizedBox(height: 10),
-                        const Text('Already marked. Changing it needs a reason.', style: TextStyle(fontSize: 13, color: AppColors.error)),
+                        Text('Already marked. Changing it needs a reason.', style: TextStyle(fontSize: 13, color: AppColors.error)),
                       ],
                       const SizedBox(height: 12),
                       Row(children: [
