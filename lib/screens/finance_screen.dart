@@ -17,7 +17,7 @@ String _money(Object? v, String currency) =>
 
 /// Installment states as the server names them, in words and a colour that is not the only cue.
 (String, Color) _state(String state) => switch (state) {
-      'PAID' => ('Paid', const Color(0xFF2E7D32)),
+      'PAID' => ('Paid', AppColors.success),
       'OVERDUE' => ('Overdue', AppColors.error),
       'PARTLY_PAID' => ('Part paid', AppColors.primaryText),
       'DUE' => ('Due', AppColors.primaryText),
@@ -178,19 +178,19 @@ class _PlanViewState extends State<_PlanView> {
           NeuLabel(_outstanding > 0 ? 'Left to pay' : 'Fees', color: overdue > 0 ? AppColors.error : AppColors.onSurfaceVariant),
           const SizedBox(height: 6),
           Text(_outstanding > 0 ? _money(_outstanding, _cur) : 'All paid',
-              style: TextStyle(fontSize: 32, fontWeight: FontWeight.w500, color: _outstanding > 0 ? AppColors.onSurface : const Color(0xFF2E7D32))),
+              style: TextStyle(fontSize: 32, fontWeight: FontWeight.w500, color: _outstanding > 0 ? AppColors.onSurface : AppColors.success)),
           if (overdue > 0) ...[
             const SizedBox(height: 4),
-            Text('${_money(overdue, _cur)} is overdue', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: AppColors.error)),
+            Text('${_money(overdue, _cur)} is overdue', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: AppColors.error)),
           ] else if (nextDue != null) ...[
             const SizedBox(height: 4),
             Text('Next: ${_money(_p['nextDueAmount'], _cur)} by ${dayLabel(nextDue)}',
-                style: const TextStyle(fontSize: 14, color: AppColors.onSurfaceVariant)),
+                style: TextStyle(fontSize: 14, color: AppColors.onSurfaceVariant)),
           ],
           const SizedBox(height: 16),
           NeuProgress(value: net > 0 ? (paid / net).toDouble() : 1),
           const SizedBox(height: 8),
-          Text('${_money(paid, _cur)} paid of ${_money(net, _cur)}', style: const TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
+          Text('${_money(paid, _cur)} paid of ${_money(net, _cur)}', style: TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
           if (_canPay) ...[
             const SizedBox(height: 18),
             SizedBox(
@@ -210,7 +210,7 @@ class _PlanViewState extends State<_PlanView> {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: Column(children: [
             for (final (n, i) in installments.indexed) ...[
-              if (n > 0) const Divider(height: 1, color: AppColors.outlineVariant),
+              if (n > 0) Divider(height: 1, color: AppColors.outlineVariant),
               _InstallmentRow(
                 item: i,
                 currency: _cur,
@@ -230,7 +230,7 @@ class _PlanViewState extends State<_PlanView> {
           padding: const EdgeInsets.symmetric(vertical: 4),
           child: Column(children: [
             for (final (n, pay) in payments.indexed) ...[
-              if (n > 0) const Divider(height: 1, indent: 16, endIndent: 16, color: AppColors.outlineVariant),
+              if (n > 0) Divider(height: 1, indent: 16, endIndent: 16, color: AppColors.outlineVariant),
               ListTile(
                 title: Text('${_money(pay['amount'], _cur)} · ${_method(pay['method'] as String?)}',
                     style: TextStyle(
@@ -243,7 +243,7 @@ class _PlanViewState extends State<_PlanView> {
                     ? null
                     : IconButton(
                         tooltip: 'Receipt PDF',
-                        icon: const Icon(Icons.receipt_long_outlined, color: AppColors.primaryText),
+                        icon: Icon(Icons.receipt_long_outlined, color: AppColors.primaryText),
                         onPressed: () => _receipt(pay),
                       ),
               ),
@@ -285,7 +285,7 @@ class _InstallmentRow extends StatelessWidget {
             Text(name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
             const SizedBox(height: 2),
             Text('${_money(item['amount'], currency)} · due ${dayLabel(item['dueDate'] as String?)}',
-                style: const TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
+                style: TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
           ]),
         ),
         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -356,7 +356,7 @@ class _PaySheetState extends State<_PaySheet> {
           const Text('Pay your fees', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w500)),
           const SizedBox(height: 4),
           Text('${_money(outstanding, cur)} is left to pay. A receipt is emailed once the payment is confirmed.',
-              style: const TextStyle(fontSize: 14, color: AppColors.onSurfaceVariant)),
+              style: TextStyle(fontSize: 14, color: AppColors.onSurfaceVariant)),
           const SizedBox(height: 20),
           if (widget.online) ...[
             if (nextIsPart) ...[
@@ -409,8 +409,8 @@ class _PaySheetState extends State<_PaySheet> {
               ),
           ]),
           if (widget.upi)
-            const Padding(
-              padding: EdgeInsets.only(top: 10),
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
               child: Text('UPI app pays the amount above, or the full balance if it is empty.',
                   style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
             ),
@@ -498,7 +498,7 @@ class _UpiSheetState extends State<_UpiSheet> {
           Text('Pay ${_money(widget.amount, _cur)} by UPI', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w500)),
           const SizedBox(height: 4),
           Text('To ${widget.config.payeeName.isEmpty ? widget.config.upiId : '${widget.config.payeeName} (${widget.config.upiId})'}',
-              style: const TextStyle(fontSize: 14, color: AppColors.onSurfaceVariant)),
+              style: TextStyle(fontSize: 14, color: AppColors.onSurfaceVariant)),
           const SizedBox(height: 20),
           NeuButton(primary: !_opened, icon: Icons.open_in_new, label: _opened ? 'Open UPI app again' : '1. Open UPI app and pay', onPressed: _openApp),
           const SizedBox(height: 20),
@@ -516,7 +516,7 @@ class _UpiSheetState extends State<_UpiSheet> {
           ),
           if (_error != null) ...[
             const SizedBox(height: 10),
-            Text(_error!, style: const TextStyle(fontSize: 13, color: AppColors.error)),
+            Text(_error!, style: TextStyle(fontSize: 13, color: AppColors.error)),
           ],
           const SizedBox(height: 18),
           NeuButton(primary: _opened, label: '3. I have paid, send', busy: _sending, onPressed: _send),

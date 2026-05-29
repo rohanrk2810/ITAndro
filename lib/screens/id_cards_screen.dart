@@ -72,7 +72,7 @@ class _CardViewState extends State<_CardView> {
     final card = widget.card;
     final status = card['status'] as String? ?? '';
     final valid = status == 'ISSUED';
-    const muted = TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant);
+    final muted = TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant);
     return Padding(
       padding: const EdgeInsets.only(bottom: 22),
       child: NeuBox(
@@ -106,7 +106,7 @@ class _CardViewState extends State<_CardView> {
                       height: 104,
                       child: snap.data != null
                           ? Image.memory(snap.data!, fit: BoxFit.cover)
-                          : const Icon(Icons.person, size: 44, color: AppColors.outline),
+                          : Icon(Icons.person, size: 44, color: AppColors.outline),
                     ),
                   ),
                 ),
@@ -118,7 +118,7 @@ class _CardViewState extends State<_CardView> {
                   const SizedBox(height: 4),
                   Text('${card['personType']}${card['designation'] != null ? ' · ${card['designation']}' : ''}', style: muted),
                   if (card['personCode'] != null)
-                    Text('ID ${card['personCode']}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: AppColors.primaryText)),
+                    Text('ID ${card['personCode']}', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: AppColors.primaryText)),
                   if (card['batchName'] != null) Text(card['batchName'] as String, style: muted),
                   const SizedBox(height: 8),
                   Text('Card ${card['cardNo']}', style: muted),
@@ -130,7 +130,7 @@ class _CardViewState extends State<_CardView> {
           if (card['revokedReason'] != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
-              child: Text('Revoked: ${card['revokedReason']}', style: const TextStyle(fontSize: 13, color: AppColors.error)),
+              child: Text('Revoked: ${card['revokedReason']}', style: TextStyle(fontSize: 13, color: AppColors.error)),
             ),
           if (valid)
             Padding(

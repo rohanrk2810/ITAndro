@@ -134,9 +134,9 @@ class _NeuNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColors.surface,
-        boxShadow: [BoxShadow(color: AppColors.shadowDark, offset: Offset(0, -4), blurRadius: 12)],
+        boxShadow: [BoxShadow(color: AppColors.shadowDark, offset: const Offset(0, -4), blurRadius: 12)],
       ),
       child: SafeArea(
         top: false,

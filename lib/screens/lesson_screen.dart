@@ -133,23 +133,23 @@ class _LessonScreenState extends State<LessonScreen> {
                   const SizedBox(height: 4),
                   Row(children: [
                     Text([_typeLabel(l['type'] as String?), if (minutes != null) '$minutes min'].join(' · '),
-                        style: const TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
+                        style: TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
                     if (done) ...[
                       const SizedBox(width: 12),
-                      const Icon(Icons.check_circle, size: 16, color: Color(0xFF2E7D32)),
+                      Icon(Icons.check_circle, size: 16, color: AppColors.success),
                       const SizedBox(width: 4),
-                      const Text('Completed', style: TextStyle(fontSize: 13, color: Color(0xFF2E7D32), fontWeight: FontWeight.w500)),
+                      Text('Completed', style: TextStyle(fontSize: 13, color: AppColors.success, fontWeight: FontWeight.w500)),
                     ],
                   ]),
                   if (_cameraWatched && !done)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 8),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
                       child: Text('Your trainer asked for this video to be watched through the camera. Watch it on the website or the desktop app to complete it.',
                           style: TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
                     ),
                   if (l['codeLanguage'] != null && l['accessible'] == true)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 8),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
                       child: Text('This lesson has a coding exercise. Open it on the website to write and run code.',
                           style: TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
                     ),
@@ -225,12 +225,12 @@ class _LessonRow extends StatelessWidget {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: done ? const Color(0xFFDDF3DD) : current ? AppColors.primary : AppColors.surfaceContainer,
+                  color: done ? AppColors.success.withOpacity(0.22) : current ? AppColors.primary : AppColors.surfaceContainer,
                 ),
                 child: locked
-                    ? const Icon(Icons.lock_outline, size: 14, color: AppColors.onSurfaceVariant)
+                    ? Icon(Icons.lock_outline, size: 14, color: AppColors.onSurfaceVariant)
                     : done
-                        ? const Icon(Icons.check, size: 16, color: Color(0xFF1B5E20))
+                        ? Icon(Icons.check, size: 16, color: AppColors.success)
                         : Text('$number',
                             style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: current ? Colors.white : AppColors.onSurfaceVariant)),
               ),
@@ -239,7 +239,7 @@ class _LessonRow extends StatelessWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(lesson['title'] as String? ?? '',
                       style: TextStyle(fontSize: 15, fontWeight: current ? FontWeight.w500 : FontWeight.w400, color: locked ? AppColors.onSurfaceVariant : null)),
-                  if (minutes != null) Text('$minutes min', style: const TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
+                  if (minutes != null) Text('$minutes min', style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
                 ]),
               ),
             ]),
@@ -474,7 +474,7 @@ class _NetworkVideoBoxState extends State<NetworkVideoBox> {
                           width: 64,
                           height: 64,
                           decoration: const BoxDecoration(color: Color(0xEBFFFFFF), shape: BoxShape.circle),
-                          child: const Icon(Icons.play_arrow, size: 36, color: AppColors.onSurface),
+                          child: Icon(Icons.play_arrow, size: 36, color: AppColors.onSurface),
                         ),
                       ),
                     Positioned(
