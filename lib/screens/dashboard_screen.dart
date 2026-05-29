@@ -62,13 +62,13 @@ class _Greeting extends StatelessWidget {
           child: SizedBox(
             width: 48,
             height: 48,
-            child: Center(child: Text(_initials, style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.primaryText))),
+            child: Center(child: Text(_initials, style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.primaryText))),
           ),
         ),
         const SizedBox(width: 14),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(_hello, style: const TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
+            Text(_hello, style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
             Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w500)),
           ]),
         ),
@@ -189,8 +189,8 @@ class _StudentDashboard extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
               child: Column(children: [
                 if (h.news.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 12),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
                     child: Text('No announcements.', style: TextStyle(color: AppColors.onSurfaceVariant)),
                   ),
                 for (final a in h.news) _NewsRow(item: a),
@@ -234,7 +234,7 @@ class _NextClassCard extends StatelessWidget {
         if (s != null) ...[
           const SizedBox(height: 4),
           Text([s['courseTitle'], s['batchCode']].where((e) => e != null).join(' · '),
-              style: const TextStyle(fontSize: 14, color: AppColors.onSurfaceVariant)),
+              style: TextStyle(fontSize: 14, color: AppColors.onSurfaceVariant)),
         ],
         const SizedBox(height: 14),
         Align(
@@ -281,7 +281,7 @@ class _ContinueCard extends StatelessWidget {
         NeuProgress(value: pct / 100),
         const SizedBox(height: 10),
         Text('${p['completedLessons'] ?? 0} of ${p['totalLessons'] ?? 0} lessons · ${pct.round()}% done',
-            style: const TextStyle(fontSize: 14, color: AppColors.onSurfaceVariant)),
+            style: TextStyle(fontSize: 14, color: AppColors.onSurfaceVariant)),
       ]),
     );
   }
@@ -309,7 +309,7 @@ class _StatTile extends StatelessWidget {
             child: Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w500)),
           ),
           const SizedBox(height: 4),
-          Text(label, style: const TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
+          Text(label, style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
         ]),
       ),
     );
@@ -331,14 +331,14 @@ class _NewsRow extends StatelessWidget {
           margin: const EdgeInsets.only(top: 6, right: 12),
           width: 8,
           height: 8,
-          decoration: const BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
+          decoration: BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
         ),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(item['title'] as String? ?? '', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
             const SizedBox(height: 2),
             Text([item['category'], date].where((e) => e != null && '$e'.isNotEmpty).join(' · '),
-                style: const TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
+                style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
           ]),
         ),
       ]),
@@ -451,7 +451,7 @@ class _StaffDashboard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 4),
-                        Text(label, style: const TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
+                        Text(label, style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
                       ]),
                     ),
                 ],
@@ -473,8 +473,8 @@ class _StaffDashboard extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
               child: Column(children: [
                 if (h.news.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 12),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
                     child: Text('No announcements.', style: TextStyle(color: AppColors.onSurfaceVariant)),
                   ),
                 for (final a in h.news) _NewsRow(item: a),

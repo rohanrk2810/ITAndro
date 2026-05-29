@@ -24,11 +24,11 @@ class _CoursesScreenState extends State<CoursesScreen> {
   _Filter _filter = _Filter.all;
 
   /// Badge letters take turns in these inks, so neighbouring courses are easy to tell apart.
-  static const _tints = <(Color, Color)>[
+  static List<(Color, Color)> get _tints => <(Color, Color)>[
     (AppColors.surface, AppColors.primaryText),
     (AppColors.surface, AppColors.tertiary),
-    (AppColors.surface, Color(0xFF5B3BA8)),
-    (AppColors.surface, Color(0xFF2E7D32)),
+    (AppColors.surface, AppColors.isDark ? const Color(0xFFC4B5FD) : const Color(0xFF5B3BA8)),
+    (AppColors.surface, AppColors.success),
   ];
 
   /// One row per course: id, title, code, and for a student completedLessons, totalLessons, progressPercent.
@@ -88,7 +88,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
             radius: 26,
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Row(children: [
-              const Icon(Icons.search, color: AppColors.onSurfaceVariant),
+              Icon(Icons.search, color: AppColors.onSurfaceVariant),
               const SizedBox(width: 10),
               Expanded(
                 child: TextField(
@@ -210,7 +210,7 @@ class _CourseCard extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(c['title'] as String? ?? '', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
             const SizedBox(height: 4),
-            Text(meta, style: const TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
+            Text(meta, style: TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
             if (pct != null) ...[
               const SizedBox(height: 10),
               NeuProgress(value: pct / 100, height: 8),
@@ -220,8 +220,8 @@ class _CourseCard extends StatelessWidget {
         const SizedBox(width: 12),
         pct != null
             ? Text('${pct.round()}%',
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.onSurfaceVariant))
-            : const Icon(Icons.chevron_right, color: AppColors.outline),
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.onSurfaceVariant))
+            : Icon(Icons.chevron_right, color: AppColors.outline),
       ]),
     );
   }
@@ -276,13 +276,13 @@ class CourseDetailScreen extends StatelessWidget {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     if (course['summary'] != null)
                       Text(course['summary'] as String,
-                          style: const TextStyle(fontSize: 14, height: 1.4, color: AppColors.onSurfaceVariant)),
+                          style: TextStyle(fontSize: 14, height: 1.4, color: AppColors.onSurfaceVariant)),
                     if (progress != null) ...[
                       const SizedBox(height: 16),
                       NeuProgress(value: pct / 100),
                       const SizedBox(height: 6),
                       Text('${progress['completedLessons']} of ${progress['totalLessons']} lessons done · ${pct.round()}%',
-                          style: const TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
+                          style: TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
                     ],
                     if (student && d['enrolled'] == false) ...[
                       const SizedBox(height: 20),
@@ -308,7 +308,7 @@ class CourseDetailScreen extends StatelessWidget {
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text('MODULE ${mi + 1}',
-                          style: const TextStyle(
+                          style: TextStyle(
                               fontSize: 12, fontWeight: FontWeight.w500, letterSpacing: 0.5, color: AppColors.primaryText)),
                       Text(m['title'] as String? ?? '', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
                     ]),
@@ -322,7 +322,7 @@ class CourseDetailScreen extends StatelessWidget {
                             : l['completed'] == true
                                 ? Icons.check_circle
                                 : _lessonIcon(l['type'] as String?),
-                        color: l['completed'] == true ? const Color(0xFF2E7D32) : AppColors.onSurfaceVariant,
+                        color: l['completed'] == true ? AppColors.success : AppColors.onSurfaceVariant,
                       ),
                       title: Text(l['title'] as String? ?? ''),
                       subtitle: l['durationMinutes'] == null ? null : Text('${l['durationMinutes']} min'),

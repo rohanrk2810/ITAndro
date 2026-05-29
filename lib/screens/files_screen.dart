@@ -60,10 +60,10 @@ class FilesScreen extends StatelessWidget {
                     Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
                     const SizedBox(height: 3),
                     Text('${_category(f['category'] as String?)} · ${_size(f['sizeBytes'] as num? ?? 0)} · ${timeAgo(f['uploadedAt'] as String?)}',
-                        style: const TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
+                        style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
                   ]),
                 ),
-                const Icon(Icons.download_outlined, color: AppColors.onSurfaceVariant),
+                Icon(Icons.download_outlined, color: AppColors.onSurfaceVariant),
               ]),
             );
           },

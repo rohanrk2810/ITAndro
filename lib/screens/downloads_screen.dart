@@ -14,11 +14,11 @@ class DownloadsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final store = context.watch<OfflineVideos>();
     final videos = store.all;
-    const muted = TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant);
+    final muted = TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant);
     if (videos.isEmpty) {
-      return const Center(
+      return Center(
         child: Padding(
-          padding: EdgeInsets.all(32),
+          padding: const EdgeInsets.all(32),
           child: Text('No downloads yet. Open a lesson video or a class recording and tap Download for offline.',
               textAlign: TextAlign.center, style: muted),
         ),
@@ -43,10 +43,10 @@ class DownloadsScreen extends StatelessWidget {
               ),
             )),
             child: Row(children: [
-              const NeuBox(
+              NeuBox(
                 depth: NeuDepth.pressed,
                 radius: 12,
-                padding: EdgeInsets.all(10),
+                padding: const EdgeInsets.all(10),
                 child: Icon(Icons.play_arrow, color: AppColors.primaryText),
               ),
               const SizedBox(width: 14),
@@ -59,7 +59,7 @@ class DownloadsScreen extends StatelessWidget {
               ),
               IconButton(
                 tooltip: 'Remove',
-                icon: const Icon(Icons.delete_outline, color: AppColors.error),
+                icon: Icon(Icons.delete_outline, color: AppColors.error),
                 onPressed: () async {
                   final ok = await showDialog<bool>(
                     context: context,
