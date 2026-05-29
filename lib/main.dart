@@ -5,6 +5,7 @@ import 'auth/auth_service.dart';
 import 'core/app_lock.dart';
 import 'core/offline_videos.dart';
 import 'core/theme.dart';
+import 'core/theme_mode.dart';
 import 'screens/home_screen.dart';
 import 'screens/lock_screen.dart';
 import 'screens/login_screen.dart';
@@ -15,11 +16,13 @@ void main() {
   WidgetsFlutterBinding.ensureInitialized();
   final auth = AuthService()..bootstrap();
   final lock = AppLock()..load();
+  final themes = ThemeController()..load();
   final videos = OfflineVideos(auth.api.dio)..load();
   runApp(MultiProvider(
     providers: [
       ChangeNotifierProvider.value(value: auth),
       ChangeNotifierProvider.value(value: lock),
+      ChangeNotifierProvider.value(value: themes),
       ChangeNotifierProvider.value(value: videos),
     ],
     child: const ItIlmsApp(),
@@ -60,11 +63,21 @@ class _ItIlmsAppState extends State<ItIlmsApp> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) lock.cameBack();
   }
 
+  /// The phone switched between light and dark: follow it when the app is set to do so.
+  @override
+  void didChangePlatformBrightness() => setState(() {});
+
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthService>();
     final lock = context.watch<AppLock>();
+    final themes = context.watch<ThemeController>();
+    final phoneDark = WidgetsBinding.instance.platformDispatcher.platformBrightness == Brightness.dark;
+    final dark = themes.isDark(phoneDark);
+    // Screens read AppColors while building; a new key rebuilds all of them with the new set.
+    AppColors.current = dark ? Palette.dark : Palette.light;
     return MaterialApp(
+      key: ValueKey(dark),
       title: 'SarasVidya',
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
@@ -73,7 +86,7 @@ class _ItIlmsAppState extends State<ItIlmsApp> with WidgetsBindingObserver {
         if (child != null) child,
         if (auth.signedIn && lock.enabled && !lock.unlocked && _splashDone) const LockScreen(),
       ]),
-      home: !auth.ready || !lock.loaded || !_splashDone
+      home: !auth.ready || !lock.loaded || !themes.loaded || !_splashDone
           ? const SplashScreen()
           : !auth.signedIn
               ? const LoginScreen()
