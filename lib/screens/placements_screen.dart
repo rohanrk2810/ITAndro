@@ -45,7 +45,7 @@ class _JobsAndApplicationsState extends State<_JobsAndApplications> {
   }
 }
 
-const _muted = TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant);
+TextStyle get _muted => TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant);
 
 String _stage(String s) {
   if (s.isEmpty) return s;
@@ -54,7 +54,7 @@ String _stage(String s) {
 }
 
 Color _stageColor(String s) => switch (s) {
-      'SELECTED' => const Color(0xFF2E7D32),
+      'SELECTED' => AppColors.success,
       'REJECTED' || 'WITHDRAWN' => AppColors.error,
       _ => AppColors.primaryText,
     };
@@ -124,7 +124,7 @@ class _JobsTabState extends State<_JobsTab> {
                 if (j['packageOffered'] != null || j['applicationDeadline'] != null) ...[
                   const SizedBox(height: 10),
                   Wrap(spacing: 8, runSpacing: 8, children: [
-                    if (j['packageOffered'] != null) NeuLabel('${j['packageOffered']}', color: const Color(0xFF2E7D32)),
+                    if (j['packageOffered'] != null) NeuLabel('${j['packageOffered']}', color: AppColors.success),
                     if (j['applicationDeadline'] != null) NeuLabel('Apply by ${dayLabel(j['applicationDeadline'] as String)}'),
                   ]),
                 ],
@@ -134,7 +134,7 @@ class _JobsTabState extends State<_JobsTab> {
                 ],
                 if (!eligible && reasons.isNotEmpty) ...[
                   const SizedBox(height: 8),
-                  Text('Not eligible: ${reasons.join('; ')}', style: const TextStyle(fontSize: 13, color: AppColors.error)),
+                  Text('Not eligible: ${reasons.join('; ')}', style: TextStyle(fontSize: 13, color: AppColors.error)),
                 ],
                 const SizedBox(height: 16),
                 applied
@@ -144,7 +144,7 @@ class _JobsTabState extends State<_JobsTab> {
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         child: Center(
                           child: Text('Applied · ${_stage('${j['myApplicationStage']}')}',
-                              style: const TextStyle(fontWeight: FontWeight.w500, color: AppColors.primaryText)),
+                              style: TextStyle(fontWeight: FontWeight.w500, color: AppColors.primaryText)),
                         ),
                       )
                     : NeuButton(primary: true, label: 'Apply', onPressed: eligible ? () => _apply(j) : null),
@@ -220,11 +220,11 @@ class _ApplicationsTabState extends State<_ApplicationsTab> {
                 if (a['nextInterviewAt'] != null) ...[
                   const SizedBox(height: 6),
                   Text('Interview: ${(a['nextInterviewAt'] as String).replaceFirst('T', ' ').split('.').first}',
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: AppColors.primaryText)),
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: AppColors.primaryText)),
                 ],
                 if (a['offerDetails'] != null) ...[
                   const SizedBox(height: 6),
-                  Text('Offer: ${a['offerDetails']}', style: const TextStyle(fontSize: 14, color: Color(0xFF2E7D32))),
+                  Text('Offer: ${a['offerDetails']}', style: TextStyle(fontSize: 14, color: AppColors.success)),
                 ],
                 if (open)
                   Align(

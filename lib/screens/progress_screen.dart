@@ -7,14 +7,14 @@ import '../widgets/async_list.dart';
 import '../widgets/neu.dart';
 
 Color _bandColor(String? band) => switch (band) {
-      'GOOD' => const Color(0xFF2E7D32),
+      'GOOD' => AppColors.success,
       'FAIR' => AppColors.primaryText,
       'LOW' => AppColors.error,
       _ => AppColors.onSurfaceVariant,
     };
 
 const _heading = TextStyle(fontSize: 17, fontWeight: FontWeight.w600);
-const _muted = TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant);
+TextStyle get _muted => TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant);
 
 /// The signed-in student's own report: indicators, per-course progress, attendance and what to do next.
 class ProgressScreen extends StatelessWidget {
@@ -41,7 +41,7 @@ class ProgressScreen extends StatelessWidget {
                 NeuBox(
                   depth: NeuDepth.pressed,
                   child: Text('Could not load just now: ${unavailable.join(', ')}. Pull down to retry.',
-                      style: const TextStyle(fontSize: 13, color: AppColors.error)),
+                      style: TextStyle(fontSize: 13, color: AppColors.error)),
                 ),
                 const SizedBox(height: 20),
               ],
@@ -96,7 +96,7 @@ class ProgressScreen extends StatelessWidget {
                   NeuBox(
                     padding: const EdgeInsets.all(14),
                     child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      const Icon(Icons.lightbulb_outline, color: AppColors.primaryText),
+                      Icon(Icons.lightbulb_outline, color: AppColors.primaryText),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -148,7 +148,7 @@ class _CourseProgressState extends State<_CourseProgress> {
             child: Text(c['courseTitle'] as String? ?? 'Course #${c['courseId']}',
                 style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
           ),
-          Text('${pct.round()}%', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.primaryText)),
+          Text('${pct.round()}%', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.primaryText)),
           if (modules.isNotEmpty) Icon(_open ? Icons.expand_less : Icons.expand_more, color: AppColors.onSurfaceVariant),
         ]),
         const SizedBox(height: 10),

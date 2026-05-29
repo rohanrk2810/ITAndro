@@ -7,8 +7,7 @@ import '../core/theme.dart';
 import '../widgets/async_list.dart';
 import '../widgets/neu.dart';
 
-const _muted = TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant);
-const _green = Color(0xFF2E7D32);
+TextStyle get _muted => TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant);
 
 String _words(String? s) {
   if (s == null || s.isEmpty) return '';
@@ -45,15 +44,15 @@ class ResultsScreen extends StatelessWidget {
               child: Row(children: [
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    NeuLabel(_words(status), color: status == 'PUBLISHED' ? _green : AppColors.onSurfaceVariant),
+                    NeuLabel(_words(status), color: status == 'PUBLISHED' ? AppColors.success : AppColors.onSurfaceVariant),
                     const SizedBox(height: 6),
                     Text(q['title'] as String? ?? '', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
                     const SizedBox(height: 4),
                     Text('${q['questionCount']} questions · ${q['totalMarks']} marks · pass ${q['passPercentage']}%', style: _muted),
-                    if (status == 'DRAFT') const Text('Not published yet', style: _muted),
+                    if (status == 'DRAFT') Text('Not published yet', style: _muted),
                   ]),
                 ),
-                if (status != 'DRAFT') const Icon(Icons.chevron_right, color: AppColors.outline),
+                if (status != 'DRAFT') Icon(Icons.chevron_right, color: AppColors.outline),
               ]),
             );
           },
@@ -94,7 +93,7 @@ class QuizResultsScreen extends StatelessWidget {
                   const SizedBox(width: 14),
                   _Stat(value: avg == null ? '–' : '${avg.round()}%', label: 'Average'),
                   const SizedBox(width: 14),
-                  _Stat(value: '$passed', label: 'Passed', color: _green),
+                  _Stat(value: '$passed', label: 'Passed', color: AppColors.success),
                 ]),
                 const SizedBox(height: 22),
                 for (final r in results) ...[
@@ -111,11 +110,11 @@ class QuizResultsScreen extends StatelessWidget {
 }
 
 class _Stat extends StatelessWidget {
-  const _Stat({required this.value, required this.label, this.color = AppColors.onSurface});
+  const _Stat({required this.value, required this.label, this.color});
 
   final String value;
   final String label;
-  final Color color;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -123,7 +122,7 @@ class _Stat extends StatelessWidget {
       child: NeuBox(
         padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
         child: Column(children: [
-          Text(value, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: color)),
+          Text(value, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: color ?? AppColors.onSurface)),
           const SizedBox(height: 2),
           Text(label, style: _muted),
         ]),
@@ -165,13 +164,13 @@ class _ResultRow extends StatelessWidget {
             if (violations > 0 || r['terminatedReason'] != null)
               Text(
                 [if (violations > 0) '$violations warnings', if (r['terminatedReason'] != null) '${r['terminatedReason']}'].join(' · '),
-                style: const TextStyle(fontSize: 12, color: AppColors.error),
+                style: TextStyle(fontSize: 12, color: AppColors.error),
               ),
           ]),
         ),
         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
           Text(pct == null ? '–' : '$pct%',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: passed == true ? _green : passed == false ? AppColors.error : AppColors.onSurface)),
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: passed == true ? AppColors.success : passed == false ? AppColors.error : AppColors.onSurface)),
           if (passed != null) Text(passed == true ? 'Pass' : 'Fail', style: _muted),
         ]),
       ]),
@@ -195,7 +194,7 @@ class _ResultRow extends StatelessWidget {
               for (final (i, a) in answers.indexed)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: Icon(a['correct'] == true ? Icons.check_circle : Icons.cancel, color: a['correct'] == true ? _green : AppColors.error),
+                  leading: Icon(a['correct'] == true ? Icons.check_circle : Icons.cancel, color: a['correct'] == true ? AppColors.success : AppColors.error),
                   title: Text('${i + 1}. ${a['questionText'] ?? ''}', maxLines: 3, overflow: TextOverflow.ellipsis),
                   subtitle: a['answerText'] != null ? Text('${a['answerText']}', maxLines: 3, overflow: TextOverflow.ellipsis) : null,
                   trailing: Text('${a['marksAwarded']}/${a['marks']}'),

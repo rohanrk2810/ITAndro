@@ -121,7 +121,7 @@ class _Upcoming extends StatelessWidget {
               for (final MapEntry(key: day, value: list) in days.entries) ...[
                 Padding(
                   padding: const EdgeInsets.fromLTRB(0, 8, 0, 8),
-                  child: Text(day, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: AppColors.onSurfaceVariant)),
+                  child: Text(day, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: AppColors.onSurfaceVariant)),
                 ),
                 for (final s in list) ...[_ClassRow(session: s), const SizedBox(height: 16)],
               ],
@@ -161,12 +161,12 @@ class _LiveCard extends StatelessWidget {
           const SizedBox(width: 8),
           if (minutes != null)
             Text(minutes < 1 ? 'Just started' : 'Started $minutes min ago',
-                style: const TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
+                style: TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
         ]),
         const SizedBox(height: 8),
         Text(_classTitle(s), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w500)),
         const SizedBox(height: 2),
-        Text(_classMeta(s), style: const TextStyle(fontSize: 14, color: AppColors.onSurfaceVariant)),
+        Text(_classMeta(s), style: TextStyle(fontSize: 14, color: AppColors.onSurfaceVariant)),
         const SizedBox(height: 12),
         SizedBox(
           width: double.infinity,
@@ -199,7 +199,7 @@ class _ClassRow extends StatelessWidget {
             width: 52,
             child: Column(children: [
               Text(clock.first, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
-              if (clock.length > 1) Text(clock[1], style: const TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
+              if (clock.length > 1) Text(clock[1], style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
             ]),
           ),
           Container(width: 1, height: 40, margin: const EdgeInsets.symmetric(horizontal: 12), color: AppColors.outlineVariant),
@@ -207,7 +207,7 @@ class _ClassRow extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(_classTitle(s), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
               const SizedBox(height: 2),
-              Text(_classMeta(s), style: const TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
+              Text(_classMeta(s), style: TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
             ]),
           ),
           if (s['joinable'] == true) NeuButton(primary: true, label: 'Join', onPressed: () => joinLiveClass(context, s)),
@@ -243,8 +243,8 @@ class _Past extends StatelessWidget {
                 subtitle: Text('${dayLabel(s['sessionDate'] as String?)}, ${clock12(s['startTime'] as String?)}\n${_classMeta(s)}'),
                 isThreeLine: true,
                 trailing: hasRecording
-                    ? const Icon(Icons.play_circle_outline, color: AppColors.primaryText, size: 32)
-                    : const Text('No recording', style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
+                    ? Icon(Icons.play_circle_outline, color: AppColors.primaryText, size: 32)
+                    : Text('No recording', style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
                 onTap: hasRecording
                     ? () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => RecordingScreen(session: s)))
                     : null,
@@ -285,7 +285,7 @@ class RecordingScreen extends StatelessWidget {
             Text(_classTitle(s), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w500)),
             const SizedBox(height: 4),
             Text('${dayLabel(s['sessionDate'] as String?)}, ${clock12(s['startTime'] as String?)} · ${_classMeta(s)}',
-                style: const TextStyle(fontSize: 14, color: AppColors.onSurfaceVariant)),
+                style: TextStyle(fontSize: 14, color: AppColors.onSurfaceVariant)),
           ]),
         ),
       ]),

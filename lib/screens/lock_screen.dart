@@ -46,15 +46,15 @@ class _LockScreenState extends State<LockScreen> {
           padding: const EdgeInsets.all(28),
           child: Column(children: [
             const Spacer(),
-            const NeuBox(
+            NeuBox(
               radius: 40,
-              padding: EdgeInsets.all(22),
+              padding: const EdgeInsets.all(22),
               child: Icon(Icons.fingerprint, size: 56, color: AppColors.primaryText),
             ),
             const SizedBox(height: 24),
             const Text('SarasVidya is locked', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
             const SizedBox(height: 6),
-            Text(name, style: const TextStyle(fontSize: 14, color: AppColors.onSurfaceVariant)),
+            Text(name, style: TextStyle(fontSize: 14, color: AppColors.onSurfaceVariant)),
             const SizedBox(height: 28),
             SizedBox(
               width: double.infinity,

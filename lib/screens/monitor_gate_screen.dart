@@ -75,20 +75,20 @@ class _MonitorGateScreenState extends State<MonitorGateScreen> {
           NeuBox(
             padding: const EdgeInsets.all(18),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Row(children: [
+              Row(children: [
                 Icon(Icons.verified_user_outlined, color: AppColors.primaryText),
-                SizedBox(width: 10),
-                Expanded(child: Text('Camera monitoring is on for this class', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600))),
+                const SizedBox(width: 10),
+                const Expanded(child: Text('Camera monitoring is on for this class', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600))),
               ]),
               const SizedBox(height: 6),
-              const Text('Your institute has turned on attendance monitoring for this class.',
+              Text('Your institute has turned on attendance monitoring for this class.',
                   style: TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant)),
               const SizedBox(height: 14),
               for (final p in points)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Padding(padding: EdgeInsets.only(top: 7, right: 10), child: Icon(Icons.circle, size: 6, color: AppColors.onSurfaceVariant)),
+                    Padding(padding: const EdgeInsets.only(top: 7, right: 10), child: Icon(Icons.circle, size: 6, color: AppColors.onSurfaceVariant)),
                     Expanded(child: Text(p, style: const TextStyle(fontSize: 14, height: 1.35))),
                   ]),
                 ),
@@ -98,7 +98,7 @@ class _MonitorGateScreenState extends State<MonitorGateScreen> {
           ),
           if (_problem != null) ...[
             const SizedBox(height: 16),
-            Text(_problem!, style: const TextStyle(color: AppColors.error)),
+            Text(_problem!, style: TextStyle(color: AppColors.error)),
           ],
           const SizedBox(height: 22),
           NeuButton(

@@ -169,10 +169,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                               style: TextStyle(fontSize: 15, fontWeight: unread ? FontWeight.w700 : FontWeight.w500)),
                           if ((n['message'] as String? ?? '').isNotEmpty) ...[
                             const SizedBox(height: 4),
-                            Text(n['message'] as String, style: const TextStyle(fontSize: 14, height: 1.35, color: AppColors.onSurfaceVariant)),
+                            Text(n['message'] as String, style: TextStyle(fontSize: 14, height: 1.35, color: AppColors.onSurfaceVariant)),
                           ],
                           const SizedBox(height: 6),
-                          Text(timeAgo(n['createdAt'] as String?), style: const TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
+                          Text(timeAgo(n['createdAt'] as String?), style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
                         ]),
                       ),
                     ]),
