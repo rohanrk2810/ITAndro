@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_background/flutter_background.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart' as rtc;
 import 'package:livekit_client/livekit_client.dart';
@@ -7,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../auth/auth_service.dart';
 import '../core/api_client.dart';
 import '../core/class_monitor.dart';
+import '../widgets/live_question_panel.dart';
 import 'live_host_panel.dart';
 
 /// In the class: everyone's video, plus mic and camera switches the server allowed for this person.
@@ -31,7 +33,18 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with WidgetsBindingObse
   bool _leaving = false;
   String? _ended;
 
+  /// The stage alone, sideways and edge to edge, for reading what the trainer shares.
+  bool _full = false;
+
+  /// Where the student has dragged their monitoring preview, and whether they shrank it to a dot.
+  Offset? _previewAt;
+  bool _previewSmall = false;
+
+  /// Bumped when the room says a question was asked or closed, so the question panel checks at once.
+  final _questionTick = ValueNotifier<int>(0);
+
   bool get _canMic => widget.join['canMic'] == true;
+
   /// Under monitoring the front camera belongs to the face check; Android lets only one user have it.
   bool get _canCamera => widget.join['canCamera'] == true && widget.monitor == null;
   rtc.RTCVideoRenderer? _monitorView;
@@ -57,6 +70,9 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with WidgetsBindingObse
     _events
       ..listen((_) {
         if (mounted) setState(() {});
+      })
+      ..on<DataReceivedEvent>((e) {
+        if (e.topic == 'live-question' || e.topic == 'live-question-closed') _questionTick.value++;
       })
       ..on<RoomDisconnectedEvent>((e) {
         // Leaving by the button pops the screen; anything else means the class ended or the line dropped.
@@ -223,8 +239,23 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with WidgetsBindingObse
     if (state == AppLifecycleState.resumed) monitor.cameBack();
   }
 
+  /// For the overlay helpers below, which live outside the State class.
+  void _update(VoidCallback change) => setState(change);
+
+  Future<void> _setFull(bool full) async {
+    setState(() => _full = full);
+    await SystemChrome.setEnabledSystemUIMode(full ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge);
+    await SystemChrome.setPreferredOrientations(
+        full ? const [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight] : const <DeviceOrientation>[]);
+  }
+
   @override
   void dispose() {
+    if (_full) {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+      SystemChrome.setPreferredOrientations(const <DeviceOrientation>[]);
+    }
+    _questionTick.dispose();
     if (widget.monitor != null) {
       WidgetsBinding.instance.removeObserver(this);
       widget.monitor!.removeListener(_onMonitor);
@@ -257,7 +288,9 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with WidgetsBindingObse
       if (p.videoTrackPublications.any((t) => t.isScreenShare && !t.muted && t.track != null)) return p;
     }
     final withVideo = people.where((p) => _videoOf(p) != null && p is RemoteParticipant).toList();
-    return withVideo.where((p) => p.isSpeaking).firstOrNull ?? withVideo.firstOrNull ?? people.whereType<RemoteParticipant>().firstOrNull;
+    return withVideo.where((p) => p.isSpeaking).firstOrNull ??
+        withVideo.firstOrNull ??
+        people.whereType<RemoteParticipant>().firstOrNull;
   }
 
   @override
@@ -273,7 +306,8 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with WidgetsBindingObse
 
     Widget body;
     if (_connecting) {
-      body = const Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      body = const Center(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
         CircularProgressIndicator(color: Colors.white),
         SizedBox(height: 16),
         Text('Joining the class...', style: TextStyle(color: Colors.white70)),
@@ -292,45 +326,98 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with WidgetsBindingObse
         ),
       );
     } else {
-      body = Column(children: [
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.all(8),
-            child: stage == null
-                ? const Center(child: Text('Waiting for the trainer...', style: TextStyle(color: Colors.white70)))
-                : _Tile(participant: stage, video: _videoOf(stage), isMe: identical(stage, local), fit: rtc.RTCVideoViewObjectFit.RTCVideoViewObjectFitContain),
-          ),
-        ),
-        if (others.isNotEmpty)
-          SizedBox(
-            height: 104,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-              itemCount: others.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
-              itemBuilder: (_, i) => SizedBox(
-                width: 128,
-                child: _Tile(participant: others[i], video: _videoOf(others[i]), isMe: identical(others[i], local)),
+      final stageTile = stage == null
+          ? const Center(child: Text('Waiting for the trainer...', style: TextStyle(color: Colors.white70)))
+          : _Tile(
+              participant: stage,
+              video: _videoOf(stage),
+              isMe: identical(stage, local),
+              fit: rtc.RTCVideoViewObjectFit.RTCVideoViewObjectFitContain,
+              square: _full,
+            );
+      body = _full
+          // Full screen: only the stage, pinch to zoom into small text on a shared screen.
+          ? Stack(children: [
+              Positioned.fill(child: InteractiveViewer(maxScale: 5, child: stageTile)),
+              Positioned(
+                left: 12,
+                top: 12,
+                child: IconButton.filled(
+                  tooltip: 'Exit full screen',
+                  style: IconButton.styleFrom(backgroundColor: Colors.black54, foregroundColor: Colors.white),
+                  onPressed: () => _setFull(false),
+                  icon: const Icon(Icons.fullscreen_exit),
+                ),
               ),
-            ),
-          ),
-      ]);
+            ])
+          : Column(children: [
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: GestureDetector(
+                    onDoubleTap: stage == null ? null : () => _setFull(true),
+                    child: Stack(children: [
+                      Positioned.fill(child: stageTile),
+                      if (stage != null)
+                        Positioned(
+                          right: 8,
+                          bottom: 8,
+                          child: IconButton.filled(
+                            tooltip: 'Full screen',
+                            style: IconButton.styleFrom(backgroundColor: Colors.black54, foregroundColor: Colors.white),
+                            onPressed: () => _setFull(true),
+                            icon: const Icon(Icons.fullscreen),
+                          ),
+                        ),
+                    ]),
+                  ),
+                ),
+              ),
+              if (others.isNotEmpty)
+                SizedBox(
+                  height: 104,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                    itemCount: others.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 8),
+                    itemBuilder: (_, i) => SizedBox(
+                      width: 128,
+                      child: _Tile(participant: others[i], video: _videoOf(others[i]), isMe: identical(others[i], local)),
+                    ),
+                  ),
+                ),
+            ]);
     }
 
     return Scaffold(
       backgroundColor: const Color(0xFF121212),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF121212),
-        foregroundColor: Colors.white,
-        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16)),
-          if (!_connecting && _error == null && _ended == null)
-            Text('${people.length} in class', style: const TextStyle(fontSize: 12, color: Colors.white70)),
-        ]),
-      ),
-      body: widget.monitor == null || _error != null || _ended != null ? body : Stack(children: [body, ..._monitorOverlay()]),
-      bottomNavigationBar: _error != null || _ended != null
+      appBar: _full
+          ? null
+          : AppBar(
+              backgroundColor: const Color(0xFF121212),
+              foregroundColor: Colors.white,
+              title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16)),
+                if (!_connecting && _error == null && _ended == null)
+                  Text('${people.length} in class', style: const TextStyle(fontSize: 12, color: Colors.white70)),
+              ]),
+            ),
+      body: _connecting || _error != null || _ended != null
+          ? body
+          : LayoutBuilder(
+              builder: (context, box) => Stack(children: [
+                Positioned.fill(child: body),
+                if (!_host && context.read<AuthService>().user?.role == 'STUDENT')
+                  LiveQuestionPanel(
+                    api: context.read<AuthService>().api.dio,
+                    classSessionId: (widget.join['classSessionId'] as num).toInt(),
+                    trigger: _questionTick,
+                  ),
+                if (widget.monitor != null) ..._monitorOverlay(box.biggest),
+              ]),
+            ),
+      bottomNavigationBar: _full || _error != null || _ended != null
           ? null
           : SafeArea(
               child: Padding(
@@ -355,8 +442,10 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with WidgetsBindingObse
                       on: local?.isScreenShareEnabled() == true,
                       onPressed: _connecting ? null : _toggleShare,
                     ),
-                  if (_host) _ControlButton(icon: Icons.people_outline, label: 'People', onPressed: _connecting ? null : _openPeople),
-                  _ControlButton(icon: Icons.call_end, label: _host ? 'Leave / End' : 'Leave', danger: true, onPressed: _onLeavePressed),
+                  if (_host)
+                    _ControlButton(icon: Icons.people_outline, label: 'People', onPressed: _connecting ? null : _openPeople),
+                  _ControlButton(
+                      icon: Icons.call_end, label: _host ? 'Leave / End' : 'Leave', danger: true, onPressed: _onLeavePressed),
                 ]),
               ),
             ),
@@ -366,7 +455,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with WidgetsBindingObse
 
 extension on _LiveRoomScreenState {
   /// The student's own camera in a corner (so they can see they are in view) and the website's warnings.
-  List<Widget> _monitorOverlay() {
+  List<Widget> _monitorOverlay(Size area) {
     final m = widget.monitor!;
     final view = _monitorView;
     final banner = !m.showWarning
@@ -385,44 +474,85 @@ extension on _LiveRoomScreenState {
       'off' => (Colors.redAccent, 'Camera off'),
       _ => (Colors.white54, 'Starting check'),
     };
+    final w = _previewSmall ? 44.0 : 96.0;
+    final h = _previewSmall ? 44.0 : 150.0;
+    final at = _previewAt ?? Offset(area.width - w - 10, 10);
+    final left = at.dx.clamp(0.0, (area.width - w).clamp(0.0, double.infinity));
+    final top = at.dy.clamp(0.0, (area.height - h).clamp(0.0, double.infinity));
     return [
+      // The student's own preview: drag it anywhere, or shrink it to a dot to see more of the class.
       Positioned(
-        right: 10,
-        top: 10,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: Container(
-              width: 96,
-              height: 128,
-              color: Colors.black,
-              child: view == null ? null : rtc.RTCVideoView(view, mirror: true, objectFit: rtc.RTCVideoViewObjectFit.RTCVideoViewObjectFitCover),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(4)),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(Icons.circle, size: 8, color: dot),
-              const SizedBox(width: 4),
-              Text(label, style: const TextStyle(color: Colors.white, fontSize: 11)),
-            ]),
-          ),
-        ]),
+        left: left,
+        top: top,
+        child: GestureDetector(
+          onPanUpdate: (d) => _update(() => _previewAt = Offset(left + d.delta.dx, top + d.delta.dy)),
+          onTap: _previewSmall ? () => _update(() => _previewSmall = false) : null,
+          child: _previewSmall
+              ? Container(
+                  width: 44,
+                  height: 44,
+                  decoration:
+                      BoxDecoration(color: Colors.black87, shape: BoxShape.circle, border: Border.all(color: dot, width: 3)),
+                  child: const Icon(Icons.face_retouching_natural, color: Colors.white, size: 22),
+                )
+              : Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      width: 96,
+                      height: 128,
+                      color: Colors.black,
+                      child: Stack(children: [
+                        if (view != null)
+                          Positioned.fill(
+                            child: rtc.RTCVideoView(view,
+                                mirror: true, objectFit: rtc.RTCVideoViewObjectFit.RTCVideoViewObjectFitCover),
+                          ),
+                        Positioned(
+                          right: 0,
+                          top: 0,
+                          child: GestureDetector(
+                            onTap: () => _update(() => _previewSmall = true),
+                            child: Container(
+                              padding: const EdgeInsets.all(4),
+                              color: Colors.black45,
+                              child: const Icon(Icons.close_fullscreen, size: 16, color: Colors.white),
+                            ),
+                          ),
+                        ),
+                      ]),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(4)),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Icons.circle, size: 8, color: dot),
+                      const SizedBox(width: 4),
+                      Text(label, style: const TextStyle(color: Colors.white, fontSize: 11)),
+                    ]),
+                  ),
+                ]),
+        ),
       ),
       if (banner != null)
         Positioned(
           left: 12,
-          right: 120,
-          top: 10,
+          right: 12,
+          top: _full ? 64 : 10,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(color: const Color(0xFFFFF3CD), borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFFF59E0B))),
+            decoration: BoxDecoration(
+                color: const Color(0xFFFFF3CD),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFFF59E0B))),
             child: Row(children: [
               const Icon(Icons.warning_amber_rounded, color: Color(0xFF92400E), size: 20),
               const SizedBox(width: 8),
-              Expanded(child: Text(banner, style: const TextStyle(color: Color(0xFF78350F), fontSize: 13, fontWeight: FontWeight.w500))),
+              Expanded(
+                  child:
+                      Text(banner, style: const TextStyle(color: Color(0xFF78350F), fontSize: 13, fontWeight: FontWeight.w500))),
             ]),
           ),
         ),
@@ -441,8 +571,16 @@ class _ControlButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bg = danger ? const Color(0xFFBA1A1A) : on ? Colors.white : const Color(0xFF3A3A3A);
-    final fg = danger ? Colors.white : on ? const Color(0xFF231917) : Colors.white;
+    final bg = danger
+        ? const Color(0xFFBA1A1A)
+        : on
+            ? Colors.white
+            : const Color(0xFF3A3A3A);
+    final fg = danger
+        ? Colors.white
+        : on
+            ? const Color(0xFF231917)
+            : Colors.white;
     return Column(mainAxisSize: MainAxisSize.min, children: [
       IconButton.filled(
         style: IconButton.styleFrom(
@@ -463,38 +601,48 @@ class _ControlButton extends StatelessWidget {
 }
 
 class _Tile extends StatelessWidget {
-  const _Tile({required this.participant, required this.video, required this.isMe, this.fit = rtc.RTCVideoViewObjectFit.RTCVideoViewObjectFitCover});
+  const _Tile({
+    required this.participant,
+    required this.video,
+    required this.isMe,
+    this.fit = rtc.RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
+    this.square = false,
+  });
 
   final Participant participant;
   final VideoTrack? video;
   final bool isMe;
   final rtc.RTCVideoViewObjectFit fit;
 
+  /// Full screen: no rounded corners or name, nothing in the way of the picture.
+  final bool square;
+
   @override
   Widget build(BuildContext context) {
     final name = participant.name.isNotEmpty ? participant.name : participant.identity;
     return ClipRRect(
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(square ? 0 : 10),
       child: Container(
         decoration: BoxDecoration(
           color: Colors.black87,
           border: participant.isSpeaking ? Border.all(color: Colors.greenAccent, width: 3) : null,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(square ? 0 : 10),
         ),
         child: Stack(fit: StackFit.expand, children: [
           if (video != null)
             VideoTrackRenderer(video!, fit: fit)
           else
             const Center(child: Icon(Icons.person, size: 48, color: Colors.white54)),
-          Positioned(
-            left: 6,
-            bottom: 6,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(4)),
-              child: Text(isMe ? '$name (you)' : name, style: const TextStyle(color: Colors.white, fontSize: 12)),
+          if (!square)
+            Positioned(
+              left: 6,
+              bottom: 6,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(4)),
+                child: Text(isMe ? '$name (you)' : name, style: const TextStyle(color: Colors.white, fontSize: 12)),
+              ),
             ),
-          ),
         ]),
       ),
     );
