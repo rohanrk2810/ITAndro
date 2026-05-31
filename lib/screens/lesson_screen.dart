@@ -11,6 +11,7 @@ import '../core/api_client.dart';
 import '../core/downloads.dart';
 import '../core/env.dart';
 import '../core/theme.dart';
+import '../widgets/hosted_video.dart';
 import '../widgets/neu.dart';
 import '../widgets/offline_video.dart';
 
@@ -28,7 +29,7 @@ bool isHostedVideo(String url) {
 }
 
 /// One lesson of a course, with the rest of the course's lessons below it and Previous / Next at the bottom.
-/// Video files play here and report watch time; YouTube and the like open in their own app; PDFs open in a viewer app.
+/// Video files play here and report watch time; YouTube, Vimeo and Drive play here in their own player; PDFs open in a viewer app.
 class LessonScreen extends StatefulWidget {
   const LessonScreen({super.key, required this.courseTitle, required this.detail, required this.lessonId});
 
@@ -291,6 +292,23 @@ class _LessonMedia extends StatelessWidget {
         return const _MediaBox(icon: Icons.videocam_off_outlined, text: 'This video is watched through the camera on the website or desktop app.');
       }
       if (isHostedVideo(url)) {
+        // YouTube, Vimeo and Google Drive play inside the app, in their own player, as on the website.
+        final embed = embedUrl(url);
+        if (embed != null) {
+          return Column(mainAxisSize: MainAxisSize.min, children: [
+            HostedVideoBox(embed: embed),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Row(children: [
+                Expanded(
+                  child: Text('Mark the lesson complete when you finish the video.',
+                      style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant)),
+                ),
+                TextButton(onPressed: () => _openUrl(context, url), child: const Text('Open in app')),
+              ]),
+            ),
+          ]);
+        }
         final host = Uri.parse(url).host.contains('vimeo') ? 'Vimeo' : Uri.parse(url).host.contains('drive') ? 'Google Drive' : 'YouTube';
         return _MediaBox(icon: Icons.play_circle_outline, text: 'This video plays in $host.', action: 'Play video', onAction: () => _openUrl(context, url));
       }
