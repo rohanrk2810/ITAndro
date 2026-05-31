@@ -17,6 +17,7 @@ import 'downloads_screen.dart';
 import 'files_screen.dart';
 import 'finance_screen.dart';
 import 'id_cards_screen.dart';
+import 'my_attendance_screen.dart';
 import 'notifications_screen.dart';
 import 'password_screens.dart';
 import 'placements_screen.dart';
@@ -77,6 +78,7 @@ class AccountScreen extends StatelessWidget {
           ])
         else
           _Group(rows: [
+            _Row(Icons.fingerprint, 'My attendance', () => _push(context, 'My attendance', const MyAttendanceScreen())),
             _Row(Icons.badge_outlined, 'ID card', () => _push(context, 'ID card', const IdCardsScreen())),
             _Row(Icons.folder_outlined, 'My files', () => _push(context, 'Files', const FilesScreen())),
           ]),
