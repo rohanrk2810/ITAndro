@@ -243,7 +243,11 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with WidgetsBindingObse
   void _update(VoidCallback change) => setState(change);
 
   Future<void> _setFull(bool full) async {
-    setState(() => _full = full);
+    setState(() {
+      _full = full;
+      // The monitoring preview would sit on the trainer's slides, so it starts as a dot; a tap brings it back.
+      if (full) _previewSmall = true;
+    });
     await SystemChrome.setEnabledSystemUIMode(full ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge);
     await SystemChrome.setPreferredOrientations(
         full ? const [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight] : const <DeviceOrientation>[]);
