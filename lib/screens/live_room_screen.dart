@@ -406,7 +406,10 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with WidgetsBindingObse
       body: _connecting || _error != null || _ended != null
           ? body
           : LayoutBuilder(
-              builder: (context, box) => Stack(children: [
+              builder: (context, box) => Stack(
+                // The class fills the room. Without this the empty question panel sizes the stack to nothing: a black screen.
+                fit: StackFit.expand,
+                children: [
                 Positioned.fill(child: body),
                 if (!_host && context.read<AuthService>().user?.role == 'STUDENT')
                   LiveQuestionPanel(
