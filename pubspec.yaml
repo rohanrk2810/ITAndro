@@ -115,3 +115,5 @@ flutter:
 dependency_overrides:
   # 0.12.6+ call a newer Flutter embedding API (Flutter 3.27+); this is the last that compiles on 3.24.
   flutter_webrtc: 0.12.5+hotfix.2
+  # 4.6.2+ read flutter.compileSdkVersion in its own build.gradle, which the 3.24 Gradle plugin does not offer.
+  geolocator_android: 4.6.1
