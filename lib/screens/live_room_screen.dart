@@ -286,6 +286,15 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with WidgetsBindingObse
     return camera;
   }
 
+  /// The camera alone, for the sharer's face while their screen fills the big area.
+  VideoTrack? _cameraOf(Participant p) {
+    for (final pub in p.videoTrackPublications) {
+      final track = pub.track;
+      if (track is VideoTrack && !pub.muted && !pub.isScreenShare) return track;
+    }
+    return null;
+  }
+
   /// Who fills the big area: whoever shares their screen, else someone talking with video, else anyone with video.
   Participant? _stageOf(List<Participant> people) {
     for (final p in people) {
@@ -306,6 +315,12 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with WidgetsBindingObse
     ];
     final stage = _stageOf(people);
     final others = people.where((p) => !identical(p, stage)).toList();
+    // While someone shares their screen, their camera stays visible as the first small tile, as on the website.
+    final stageCamera = stage != null && _videoOf(stage)?.source == TrackSource.screenShareVideo ? _cameraOf(stage) : null;
+    final strip = <Widget>[
+      if (stage != null && stageCamera != null) _Tile(participant: stage, video: stageCamera, isMe: identical(stage, local)),
+      for (final p in others) _Tile(participant: p, video: _videoOf(p), isMe: identical(p, local)),
+    ];
     final title = widget.join['topic'] as String? ?? widget.join['courseTitle'] as String? ?? 'Live class';
 
     Widget body;
@@ -377,18 +392,15 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with WidgetsBindingObse
                   ),
                 ),
               ),
-              if (others.isNotEmpty)
+              if (strip.isNotEmpty)
                 SizedBox(
                   height: 104,
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-                    itemCount: others.length,
+                    itemCount: strip.length,
                     separatorBuilder: (_, __) => const SizedBox(width: 8),
-                    itemBuilder: (_, i) => SizedBox(
-                      width: 128,
-                      child: _Tile(participant: others[i], video: _videoOf(others[i]), isMe: identical(others[i], local)),
-                    ),
+                    itemBuilder: (_, i) => SizedBox(width: 128, child: strip[i]),
                   ),
                 ),
             ]);
