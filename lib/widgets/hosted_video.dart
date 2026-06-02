@@ -64,6 +64,14 @@ class _HostedVideoBoxState extends State<HostedVideoBox> {
     if (android is AndroidWebViewController) {
       android.setMediaPlaybackRequiresUserGesture(false);
       android.setCustomWidgetCallbacks(onShowCustomWidget: _showFull, onHideCustomWidget: _hideFull);
+      // Drive's preview gets the video from a frame on another Google address; let it keep its cookies.
+      final cookies = WebViewCookieManager().platform;
+      if (cookies is AndroidWebViewCookieManager) cookies.setAcceptThirdPartyCookies(android, true);
+    }
+    if (widget.embed.startsWith('https://drive.google.com/')) {
+      _web.loadHtmlString(_wideFrame(widget.embed), baseUrl: appOrigin);
+    } else {
+      _web.loadRequest(Uri.parse(widget.embed));
     }
   }
 
