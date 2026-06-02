@@ -1,7 +1,11 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
+
+import '../core/env.dart';
 
 /// The player page for a YouTube, Vimeo or Google Drive link, the same embed the website uses. Null when the
 /// link is not one of those (or has no video id).
@@ -58,8 +62,7 @@ class _HostedVideoBoxState extends State<HostedVideoBox> {
         },
         // Stay on the player: a tap on the title or logo would otherwise wander off to the full site.
         onNavigationRequest: (r) => r.isMainFrame && !_samePlayer(r.url) ? NavigationDecision.prevent : NavigationDecision.navigate,
-      ))
-      ..loadRequest(Uri.parse(widget.embed));
+      ));
     final android = _web.platform;
     if (android is AndroidWebViewController) {
       android.setMediaPlaybackRequiresUserGesture(false);
@@ -74,6 +77,13 @@ class _HostedVideoBoxState extends State<HostedVideoBox> {
       _web.loadRequest(Uri.parse(widget.embed));
     }
   }
+
+  /// Drive's player does not fit a phone-sized box: the picture is cut and its buttons cover all of it. So it is
+  /// given a 960 pixel wide page, which the WebView then shrinks to fit.
+  static String _wideFrame(String src) => '<!DOCTYPE html><meta name="viewport" content="width=960">'
+      '<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}iframe{border:0;width:100%;height:100%}</style>'
+      '<iframe src="${const HtmlEscape(HtmlEscapeMode.attribute).convert(src)}" '
+      'allow="autoplay; fullscreen; encrypted-media" allowfullscreen></iframe>';
 
   /// The player itself, or a consent or sign-in step it needs; not the full YouTube, Vimeo or Drive site.
   bool _samePlayer(String url) {
