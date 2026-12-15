@@ -85,7 +85,7 @@ class _CardViewState extends State<_CardView> {
               borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
             ),
             child: Row(children: [
-              const Text('SarasVidya', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
+              const Text('Sprint IT Academy', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
               const Spacer(),
               Text(status, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w500)),
             ]),

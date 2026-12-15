@@ -21,7 +21,7 @@ class SplashScreen extends StatelessWidget {
             child: SizedBox(width: 80, height: 80, child: Image.asset('assets/logo-icon.png')),
           ),
           const SizedBox(height: 24),
-          Text('SarasVidya', style: TextStyle(color: AppColors.onSurface, fontSize: 26, fontWeight: FontWeight.w600)),
+          Text('Sprint IT Academy', style: TextStyle(color: AppColors.onSurface, fontSize: 26, fontWeight: FontWeight.w600)),
           const SizedBox(height: 4),
           Text('Learn. Practise. Get placed.', style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 13)),
           const SizedBox(height: 36),

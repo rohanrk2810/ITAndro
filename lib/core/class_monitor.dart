@@ -68,14 +68,14 @@ class ClassMonitor extends ChangeNotifier {
         'video': {'facingMode': 'user', 'width': 640, 'height': 480, 'frameRate': 15},
       });
     } catch (_) {
-      throw const MonitorProblem('The camera could not be opened. Allow SarasVidya to use the camera in the phone settings, then try again.');
+      throw const MonitorProblem('The camera could not be opened. Allow Sprint IT Academy to use the camera in the phone settings, then try again.');
     }
     if (micRequired) {
       try {
         _mic = await rtc.navigator.mediaDevices.getUserMedia({'audio': true, 'video': false});
       } catch (_) {
         await _stopStreams();
-        throw const MonitorProblem('The microphone could not be opened. Allow SarasVidya to use the microphone, then try again.');
+        throw const MonitorProblem('The microphone could not be opened. Allow Sprint IT Academy to use the microphone, then try again.');
       }
       for (final t in _mic!.getAudioTracks()) {
         t.onEnded = () => _micOff();

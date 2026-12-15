@@ -52,7 +52,7 @@ class _LockScreenState extends State<LockScreen> {
               child: Icon(Icons.fingerprint, size: 56, color: AppColors.primaryText),
             ),
             const SizedBox(height: 24),
-            const Text('SarasVidya is locked', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+            const Text('Sprint IT Academy is locked', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
             const SizedBox(height: 6),
             Text(name, style: TextStyle(fontSize: 14, color: AppColors.onSurfaceVariant)),
             const SizedBox(height: 28),

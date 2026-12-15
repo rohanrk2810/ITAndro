@@ -55,7 +55,7 @@ class AppLock extends ChangeNotifier {
   }
 
   Future<bool> unlock() async {
-    final ok = await authenticate('Unlock SarasVidya');
+    final ok = await authenticate('Unlock Sprint IT Academy');
     if (ok) {
       unlocked = true;
       notifyListeners();

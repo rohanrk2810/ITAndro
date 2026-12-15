@@ -133,7 +133,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with WidgetsBindingObse
       if (!await rtc.Helper.requestCapturePermission()) return;
       final ready = await FlutterBackground.initialize(
         androidConfig: const FlutterBackgroundAndroidConfig(
-          notificationTitle: 'SarasVidya',
+          notificationTitle: 'Sprint IT Academy',
           notificationText: 'Sharing your screen with the class',
           notificationImportance: AndroidNotificationImportance.normal,
           notificationIcon: AndroidResource(name: 'ic_launcher', defType: 'mipmap'),

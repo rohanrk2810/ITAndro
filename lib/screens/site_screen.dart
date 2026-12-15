@@ -188,7 +188,7 @@ class _SiteScreenState extends State<SiteScreen> {
       final m = jsonDecode(message) as Map<String, dynamic>;
       final bytes = base64Decode(m['data'] as String);
       var name = (m['name'] as String? ?? '').replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
-      if (name.isEmpty) name = 'sarasvidya-file${_extensionFor(m['mime'] as String? ?? '')}';
+      if (name.isEmpty) name = 'sprintit-file${_extensionFor(m['mime'] as String? ?? '')}';
       final dir = await getTemporaryDirectory();
       final file = File('${dir.path}/${DateTime.now().millisecondsSinceEpoch}_$name');
       await file.writeAsBytes(bytes);
@@ -257,7 +257,7 @@ class _SiteScreenState extends State<SiteScreen> {
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
                       const Icon(Icons.cloud_off, size: 48),
                       const SizedBox(height: 12),
-                      const Text('Cannot reach SarasVidya. Check the connection.', textAlign: TextAlign.center),
+                      const Text('Cannot reach Sprint IT Academy. Check the connection.', textAlign: TextAlign.center),
                       const SizedBox(height: 12),
                       FilledButton(
                         onPressed: () {

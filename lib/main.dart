@@ -78,7 +78,7 @@ class _ItIlmsAppState extends State<ItIlmsApp> with WidgetsBindingObserver {
     AppColors.current = dark ? Palette.dark : Palette.light;
     return MaterialApp(
       key: ValueKey(dark),
-      title: 'SarasVidya',
+      title: 'Sprint IT Academy',
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
       // The lock lies over the app rather than replacing it, so whatever was open (a payment, a lesson) is kept.

@@ -1,6 +1,6 @@
-# SarasVidya mobile
+# Sprint IT Academy mobile
 
-Flutter app (Android first) for the SarasVidya (IT-ILMS) learning system. It is a second client of the same backend: every call goes through the API gateway, and all authorization is enforced by the services, so the menu only hides what a role cannot use.
+Flutter app (Android first) for the Sprint IT Academy (IT-ILMS) learning system. It is a second client of the same backend: every call goes through the API gateway, and all authorization is enforced by the services, so the menu only hides what a role cannot use.
 
 ## What it covers
 

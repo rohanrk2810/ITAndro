@@ -84,7 +84,7 @@ class _MyAttendanceScreenState extends State<MyAttendanceScreen> {
     var permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
     if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
-      throw const _Problem('Allow SarasVidya to use your location in the phone settings, then try again.');
+      throw const _Problem('Allow Sprint IT Academy to use your location in the phone settings, then try again.');
     }
     final pos = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 25)));
@@ -334,7 +334,7 @@ class _SelfieScreenState extends State<_SelfieScreen> {
       setState(() {});
     } catch (_) {
       if (mounted) {
-        setState(() => _message = 'The camera could not be opened. Allow SarasVidya to use the camera in the phone settings.');
+        setState(() => _message = 'The camera could not be opened. Allow Sprint IT Academy to use the camera in the phone settings.');
       }
     }
   }
