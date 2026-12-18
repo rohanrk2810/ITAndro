@@ -9,6 +9,8 @@ class ApiClient {
       onRequest: (options, handler) {
         final token = readAccessToken();
         if (token != null) options.headers['Authorization'] = 'Bearer $token';
+        // Tells the server this is the phone app: it refuses tests the administrator has not allowed on mobile.
+        options.headers['X-Client'] = 'APP';
         handler.next(options);
       },
       onError: (error, handler) async {

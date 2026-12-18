@@ -11,8 +11,9 @@ import '../core/theme.dart';
 import '../widgets/async_list.dart';
 import '../widgets/neu.dart';
 import 'quiz_result_view.dart';
+import 'test_screen.dart';
 
-/// Students: tests (list and own results only; tests are taken on a computer) and assignments. Setting and marking stay on the web app.
+/// Students: tests (taken in the app only when the administrator allowed that test on mobile) and assignments. Setting and marking stay on the web app.
 class AssessmentsScreen extends StatelessWidget {
   const AssessmentsScreen({super.key});
 
@@ -60,7 +61,7 @@ class _TestsTab extends StatefulWidget {
 }
 
 class _TestsTabState extends State<_TestsTab> {
-  final Key _refresh = UniqueKey();
+  Key _refresh = UniqueKey();
 
   /// Camera and microphone checks need the desktop app. A secure test without them can be taken on Android.
   Future<void> _results(Map<String, dynamic> t) async {
@@ -140,10 +141,22 @@ class _TestsTabState extends State<_TestsTab> {
                   Text('Best ${best.toStringAsFixed(1)}%${t['passed'] == true ? ' · Passed' : ''}',
                       style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: t['passed'] == true ? AppColors.success : AppColors.onSurface)),
                 ],
-                if (open || resuming)
+                if ((open || resuming) && t['mobileAllowed'] == true && (t['canStart'] == true || resuming)) ...[
+                  const SizedBox(height: 16),
+                  NeuButton(
+                    label: resuming ? 'Continue test' : 'Start test',
+                    primary: true,
+                    onPressed: () async {
+                      await Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => TestScreen(quizId: t['id'] as int, title: t['title'] as String? ?? 'Test'),
+                      ));
+                      if (mounted) setState(() => _refresh = UniqueKey());
+                    },
+                  ),
+                ] else if (open || resuming)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
-                    child: Text('Take this test on a computer: the website or the desktop app. Tests cannot be taken on the phone.',
+                    child: Text('Take this test on a computer: the website or the desktop app. It is not allowed on the phone.',
                         style: TextStyle(fontSize: 13, color: AppColors.primaryText)),
                   ),
                 if (used > 0) ...[
